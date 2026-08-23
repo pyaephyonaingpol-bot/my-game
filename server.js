@@ -22,6 +22,19 @@ app.get('/games', (req, res) => {
   res.json({ gameTypes: GAME_TYPES });
 });
 
+app.get('/rooms', (req, res) => {
+  const gameType =
+    typeof req.query.gameType === 'string' ? req.query.gameType.trim() : '';
+  if (gameType && !GAME_TYPES.includes(gameType)) {
+    res.status(400).json({
+      error: `Invalid game type. Choose one of: ${GAME_TYPES.join(', ')}.`,
+    });
+    return;
+  }
+  const roomsList = listRooms(gameType || undefined);
+  res.json({ rooms: roomsList, count: roomsList.length });
+});
+
 const server = http.createServer(app);
 
 const io = new Server(server, {
@@ -43,14 +56,19 @@ function createRoomId() {
 
 function publicRoom(room) {
   const playerCount = room.players.size;
+  const availableSpots = room.maxPlayers - playerCount;
+  const isFull = availableSpots <= 0;
   return {
     id: room.id,
     name: room.name,
     gameType: room.gameType,
     maxPlayers: room.maxPlayers,
     playerCount,
-    availableSpots: room.maxPlayers - playerCount,
+    availableSpots,
     occupancy: `${playerCount}/${room.maxPlayers}`,
+    isFull,
+    status: isFull ? 'full' : 'open',
+    vacancyLabel: isFull ? 'Full' : `${availableSpots} seat${availableSpots === 1 ? '' : 's'} open`,
     hostId: room.hostId,
     rules: room.engine.rules,
     players: Array.from(room.players.values()).map((player) =>
@@ -65,8 +83,13 @@ function emitRoomState(room) {
   io.to(room.id).emit('room:state', publicRoom(room));
 }
 
-function listRooms() {
-  return Array.from(rooms.values()).map(publicRoom);
+function listRooms(gameTypeFilter) {
+  const all = Array.from(rooms.values()).map(publicRoom);
+  if (typeof gameTypeFilter === 'string' && gameTypeFilter.trim()) {
+    const filter = gameTypeFilter.trim();
+    return all.filter((room) => room.gameType === filter);
+  }
+  return all;
 }
 
 function broadcastRooms() {
@@ -390,8 +413,18 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('rooms:list', (ack) => {
-    const roomsList = listRooms();
+  socket.on('rooms:list', (payload = {}, ack) => {
+    const gameType =
+      typeof payload.gameType === 'string' ? payload.gameType.trim() : '';
+    if (gameType && !GAME_TYPES.includes(gameType)) {
+      const error = {
+        message: `Invalid game type. Choose one of: ${GAME_TYPES.join(', ')}.`,
+      };
+      socket.emit('room:error', error);
+      if (typeof ack === 'function') ack({ error });
+      return;
+    }
+    const roomsList = listRooms(gameType || undefined);
     socket.emit('rooms:update', roomsList);
     if (typeof ack === 'function') ack(roomsList);
   });

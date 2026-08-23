@@ -71,6 +71,169 @@
   padding: 8px 12px;
 }
 
+.quick-join-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 20px;
+  border-color: #6d4aff;
+  background: linear-gradient(135deg, #1a1238 0%, #12182d 55%);
+}
+
+.quick-join-hero h2 {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+}
+
+.quick-join-copy {
+  flex: 1 1 260px;
+}
+
+.quick-join-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.quick-join-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
+  font-size: 0.78rem;
+  color: #9aa6c8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.quick-join-field select {
+  background: #151b31;
+  border: 1px solid #2a3358;
+  color: #eef2ff;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 1rem;
+}
+
+.quick-join-btn {
+  background: #6d4aff;
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 28px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 160px;
+  box-shadow: 0 8px 24px rgba(109, 74, 255, 0.35);
+}
+
+.quick-join-btn:hover:not(:disabled) {
+  background: #7c62ff;
+}
+
+.quick-join-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lobby {
+  margin-bottom: 28px;
+}
+
+.lobby-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.game-section {
+  border-top: 1px solid #243056;
+  padding-top: 16px;
+  margin-top: 16px;
+}
+
+.game-section:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+.game-section-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.game-section-emoji {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.game-section-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.game-section-head p {
+  margin: 2px 0 0;
+}
+
+.game-quick-join {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.game-empty {
+  padding: 12px 8px;
+  text-align: left;
+}
+
+.vacancy-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.vacancy-badge.open {
+  background: #14532d;
+  color: #86efac;
+}
+
+.vacancy-badge.full {
+  background: #3f1d28;
+  color: #fca5a5;
+}
+
+.room-row.open {
+  border-color: #2a4a3a;
+}
+
+.room-row.full {
+  opacity: 0.72;
+}
+
+.join-btn {
+  min-width: 88px;
+}
+
+.share-hint code {
+  background: #0e1428;
+  border: 1px solid #243056;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 0.85rem;
+}
+
 .section-title {
   margin: 0 0 14px;
   font-size: 1.15rem;
@@ -203,17 +366,21 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .room-row {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 90px auto;
+  grid-template-columns: 1.4fr 1fr auto;
   gap: 12px;
   align-items: center;
   background: #0e1428;
   border: 1px solid #243056;
   border-radius: 12px;
   padding: 12px 14px;
+  list-style: none;
 }
 
 .room-row strong {
