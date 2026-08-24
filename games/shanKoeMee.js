@@ -97,11 +97,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
       const revealed = room.game.revealed;
       const autoShan = isAutoShan(cards);
-      let label = null;
-      if (revealed || (room.game.phase !== 'waiting' && playerId)) {
-        // Label only publicly after reveal; private state carries live labels.
-        if (revealed) label = evaluateShanKoeMeeHand(cards).label;
-      }
+      const label = revealed ? evaluateShanKoeMeeHand(cards).label : null;
 
       playerHands.push({
         playerId,
