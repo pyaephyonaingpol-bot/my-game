@@ -4,27 +4,34 @@ import { CardBack, CardFace } from './Card';
 import './GameTable.css';
 
 const TABLE_SEAT_COUNT = 5;
-const DEAL_FLY_MS = 420;
+const DEAL_FLY_MS = 380;
 
-/** Visual seat positions around the table (rotated so "you" sit at bottom). */
+/**
+ * Even 5-seat layout (viewer's seat always at bottom after rotation):
+ * 0 bottom, 1 lower-left, 2 upper-left, 3 top, 4 lower-right
+ */
 const VISUAL_SEAT_STYLES = [
-  { left: '50%', top: '82%', transform: 'translate(-50%, -50%)' },
-  { left: '10%', top: '64%', transform: 'translate(-50%, -50%)' },
-  { left: '10%', top: '24%', transform: 'translate(-50%, -50%)' },
-  { left: '50%', top: '10%', transform: 'translate(-50%, -50%)' },
-  { left: '90%', top: '44%', transform: 'translate(-50%, -50%)' },
+  { left: '50%', top: '86%' },
+  { left: '12%', top: '58%' },
+  { left: '18%', top: '18%' },
+  { left: '50%', top: '8%' },
+  { left: '82%', top: '58%' },
 ];
 
 function visualSeatIndex(seatIndex, mySeatIndex) {
-  if (seatIndex == null) return null;
-  if (mySeatIndex == null) return seatIndex;
+  if (seatIndex == null) return 0;
+  if (mySeatIndex == null) return seatIndex % TABLE_SEAT_COUNT;
   return (seatIndex - mySeatIndex + TABLE_SEAT_COUNT) % TABLE_SEAT_COUNT;
 }
 
 function seatStyleFor(seatIndex, mySeatIndex) {
-  const visual = visualSeatIndex(seatIndex, mySeatIndex);
-  if (visual == null) return VISUAL_SEAT_STYLES[0];
-  return VISUAL_SEAT_STYLES[visual];
+  return VISUAL_SEAT_STYLES[visualSeatIndex(seatIndex, mySeatIndex)];
+}
+
+function limitCards(cards, max) {
+  if (!Array.isArray(cards)) return [];
+  if (!max || max <= 0) return cards.slice(0, 5);
+  return cards.slice(0, max);
 }
 
 export function GameTable({
@@ -40,7 +47,9 @@ export function GameTable({
   const [deckOffset, setDeckOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
+  const dealTimers = useRef([]);
   const tableRef = useRef(null);
+  const dealSeq = useRef(0);
 
   const roundPhase = room.roundPhase || 'waiting';
   const cardsPerPlayer = room.rules?.cardsPerPlayer || 0;
@@ -48,60 +57,70 @@ export function GameTable({
   const mySeatIndex = myPlayer?.seatIndex;
   const revealed = Boolean(room.revealed) || Boolean(room.lastShowdown?.winnerIds?.length);
 
-  const playDeliveries = useCallback((deliveries) => {
-    if (!deliveries?.length) return;
+  const clearDealTimers = useCallback(() => {
+    dealTimers.current.forEach((id) => clearTimeout(id));
+    dealTimers.current = [];
+  }, []);
 
-    setSeatCards({});
-    setFlyingCards([]);
+  const playDeliveries = useCallback(
+    (deliveries) => {
+      if (!deliveries?.length) return;
 
-    deliveries.forEach((delivery) => {
-      const flyId = `${delivery.playerId}-${delivery.cardIndex}-${delivery.delayMs}`;
-      const timer = setTimeout(() => {
-        setFlyingCards((prev) => [
-          ...prev,
-          {
-            id: flyId,
-            seatIndex: delivery.seatIndex,
-            card: delivery.card,
-            cardIndex: delivery.cardIndex,
-            isMine: delivery.playerId === socketId,
-          },
-        ]);
+      clearDealTimers();
+      const seq = (dealSeq.current += 1);
+      setSeatCards({});
+      setFlyingCards([]);
 
-        setTimeout(() => {
-          setFlyingCards((prev) => prev.filter((c) => c.id !== flyId));
-          setSeatCards((prev) => {
-            const key = delivery.seatIndex;
-            const next = [...(prev[key] || []), delivery.card];
-            return { ...prev, [key]: next };
-          });
-        }, DEAL_FLY_MS);
-      }, delivery.delayMs);
+      deliveries.forEach((delivery) => {
+        const flyId = `${seq}-${delivery.playerId}-${delivery.cardIndex}`;
+        const startTimer = setTimeout(() => {
+          setFlyingCards((prev) => [
+            ...prev,
+            {
+              id: flyId,
+              seatIndex: delivery.seatIndex,
+              card: delivery.card,
+              cardIndex: delivery.cardIndex,
+              isMine: delivery.playerId === socketId,
+            },
+          ]);
 
-      return () => clearTimeout(timer);
-    });
-  }, [socketId]);
+          const endTimer = setTimeout(() => {
+            setFlyingCards((prev) => prev.filter((c) => c.id !== flyId));
+            setSeatCards((prev) => {
+              const key = delivery.seatIndex;
+              const existing = prev[key] || [];
+              if (existing.length >= cardsPerPlayer) return prev;
+              return { ...prev, [key]: [...existing, delivery.card] };
+            });
+          }, DEAL_FLY_MS);
+          dealTimers.current.push(endTimer);
+        }, delivery.delayMs);
+
+        dealTimers.current.push(startTimer);
+      });
+    },
+    [socketId, cardsPerPlayer, clearDealTimers],
+  );
 
   useEffect(() => {
+    // Only listen to one deal event to avoid double-dealing / overlapping stacks.
     const onCardsDealt = (payload) => playDeliveries(payload.deliveries);
-    const onRoundStarted = (payload) => playDeliveries(payload.deliveries);
-
     socket.on('game:cardsDealt', onCardsDealt);
-    socket.on('game:roundStarted', onRoundStarted);
-
     return () => {
       socket.off('game:cardsDealt', onCardsDealt);
-      socket.off('game:roundStarted', onRoundStarted);
+      clearDealTimers();
     };
-  }, [playDeliveries]);
+  }, [playDeliveries, clearDealTimers]);
 
   useEffect(() => {
     if (roundPhase === 'waiting' && !room.myHand) {
+      clearDealTimers();
       setSeatCards({});
       setFlyingCards([]);
       setDeckOffset({ x: 0, y: 0 });
     }
-  }, [roundPhase, room.myHand]);
+  }, [roundPhase, room.myHand, clearDealTimers]);
 
   const onDeckPointerDown = (e) => {
     if (roundPhase !== 'waiting') return;
@@ -120,8 +139,8 @@ export function GameTable({
     const dx = e.clientX - dragStart.current.x;
     const dy = e.clientY - dragStart.current.y;
     setDeckOffset({
-      x: Math.max(-48, Math.min(48, dragStart.current.ox + dx)),
-      y: Math.max(-36, Math.min(36, dragStart.current.oy + dy)),
+      x: Math.max(-40, Math.min(40, dragStart.current.ox + dx)),
+      y: Math.max(-28, Math.min(28, dragStart.current.oy + dy)),
     });
   };
 
@@ -132,14 +151,16 @@ export function GameTable({
 
   const getSeatCards = (seatIndex, playerId) => {
     const animated = seatCards[seatIndex];
-    if (animated?.length) return animated;
+    if (animated?.length) return limitCards(animated, cardsPerPlayer);
 
     const handInfo = room.playerHands?.find((h) => h.seatIndex === seatIndex);
-    if (handInfo?.cards) return handInfo.cards;
+    if (handInfo?.cards?.length) return limitCards(handInfo.cards, cardsPerPlayer);
 
-    if (playerId === socketId && room.myHand?.cards) return room.myHand.cards;
+    if (playerId === socketId && room.myHand?.cards?.length) {
+      return limitCards(room.myHand.cards, cardsPerPlayer);
+    }
 
-    const count = handInfo?.cardCount || 0;
+    const count = Math.min(handInfo?.cardCount || 0, cardsPerPlayer || 0);
     if (count > 0 && roundPhase === 'dealt') {
       return Array(count).fill('back');
     }
@@ -197,32 +218,33 @@ export function GameTable({
               style={{
                 '--to-left': style.left,
                 '--to-top': style.top,
-                '--to-transform': style.transform,
                 '--card-index': fly.cardIndex,
               }}
             >
-              {fly.isMine ? <CardFace card={fly.card} /> : <CardBack />}
+              {fly.isMine ? <CardFace card={fly.card} className="fly-card" /> : <CardBack className="fly-card" />}
             </div>
           );
         })}
 
         {seatSlots.map((slot) => {
           const visual = visualSeatIndex(slot.seatIndex, mySeatIndex);
-          const pos = VISUAL_SEAT_STYLES[visual ?? slot.seatIndex];
+          const pos = VISUAL_SEAT_STYLES[visual];
           const cards = getSeatCards(slot.seatIndex, slot.playerId);
           const faceUp = showFace(slot.playerId, cards);
           const isWinner =
-            revealed &&
-            room.lastShowdown?.winnerIds?.includes(slot.playerId);
-
+            revealed && room.lastShowdown?.winnerIds?.includes(slot.playerId);
           const playerRecord = room.players?.find((p) => p.id === slot.playerId);
           const isBotSeat = Boolean(playerRecord?.isBot);
+          const handLabel =
+            (slot.playerId === socketId && room.myHand?.label) ||
+            room.playerHands?.find((h) => h.seatIndex === slot.seatIndex)?.label ||
+            null;
 
           return (
             <div
               key={slot.seatIndex}
-              className={`table-seat ${slot.occupied ? 'occupied' : 'empty'} ${slot.playerId === socketId ? 'self' : ''} ${isWinner ? 'winner' : ''} ${isBotSeat ? 'bot-seat' : ''}`}
-              style={{ left: pos.left, top: pos.top, transform: pos.transform }}
+              className={`table-seat seat-${visual} ${slot.occupied ? 'occupied' : 'empty'} ${slot.playerId === socketId ? 'self' : ''} ${isWinner ? 'winner' : ''} ${isBotSeat ? 'bot-seat' : ''}`}
+              style={{ left: pos.left, top: pos.top }}
             >
               <div className="seat-avatar">
                 {slot.occupied ? slot.playerName?.slice(0, 2).toUpperCase() : '—'}
@@ -240,19 +262,22 @@ export function GameTable({
                 )}
               </div>
               {cards.length > 0 && (
-                <div className="seat-hand">
+                <div className="seat-hand" data-count={cards.length}>
                   {cards.map((card, i) =>
                     faceUp && card !== 'back' ? (
-                      <CardFace key={`${slot.seatIndex}-${i}`} card={card} className="seat-card" />
+                      <CardFace key={`${slot.seatIndex}-${i}-${card}`} card={card} className="seat-card" />
                     ) : (
-                      <CardBack key={`${slot.seatIndex}-${i}`} className="seat-card" />
+                      <CardBack key={`${slot.seatIndex}-${i}-back`} className="seat-card" />
                     ),
                   )}
                 </div>
               )}
+              {handLabel && (faceUp || slot.playerId === socketId) && (
+                <div className="seat-hand-label">{handLabel}</div>
+              )}
               {slot.occupied && (
                 <div className="seat-balance">
-                  ${Number(room.players?.find((p) => p.id === slot.playerId)?.balance || 0).toFixed(2)}
+                  ${Number(playerRecord?.balance || 0).toFixed(2)}
                 </div>
               )}
             </div>
