@@ -183,6 +183,8 @@
 .table-seat.bot-seat .seat-name {
   color: #93c5fd;
 }
+
+.table-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
