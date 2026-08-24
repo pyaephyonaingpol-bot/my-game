@@ -1,17 +1,22 @@
 const { isFaceCard, isPictureCard } = require('./cards');
 
 /**
- * Shan Koe Mee hand ranking (3-card showdown):
- * 1. Three of a kind (Tong) — highest
- * 2. Points 9 … 0 (sum of pip values mod 10)
- * 3. Tie-break: highest card, then suit ♠ > ♥ > ♦ > ♣
+ * Traditional Myanmar Shan Koe Mee scoring (2 or 3 cards).
  *
- * Pip values: A=1, 2–9=face, 10/J/Q/K=0
+ * Pip: A=1, 2–9=face, 10/J/Q/K=0. Score = sum % 10 (last digit).
+ *
+ * Rank order (high → low):
+ * 1. Tong (three of a kind) — ×5
+ * 2. AutoShan / Koe — natural 8 or 9 on exactly 2 cards — ×5 on Auto 9/8 payouts in many houses
+ * 3. Three faces (J/Q/K) — “Shan”
+ * 4. Point hands 9 → 0
+ *
+ * Tie-breaks: fewer cards win; then highest card; then suit ♠ > ♥ > ♦ > ♣.
+ * Flush multipliers (same suit) are reported for payout display.
  */
 
 const SUIT_STRENGTH = { s: 4, h: 3, d: 2, c: 1 };
 
-/** Tie-break rank order: A highest, then K … 2 (standard SKM letter order). */
 const TIEBREAK_RANK = {
   A: 14,
   K: 13,
@@ -53,12 +58,29 @@ function sortedTiebreakKeys(cards) {
     .flat();
 }
 
+function sameSuitCount(cards) {
+  if (!cards.length) return 0;
+  const suit = cards[0].suit;
+  return cards.every((card) => card.suit === suit) ? cards.length : 0;
+}
+
+function isAutoShan(cards) {
+  if (!Array.isArray(cards) || cards.length !== 2) return false;
+  const points = shanKoeMeePoints(cards);
+  return points === 8 || points === 9;
+}
+
 function evaluateShanKoeMeeHand(cards) {
-  if (!Array.isArray(cards) || cards.length !== 3) {
-    throw new Error('Shan Koe Mee hands must contain exactly 3 cards.');
+  if (!Array.isArray(cards) || (cards.length !== 2 && cards.length !== 3)) {
+    throw new Error('Shan Koe Mee hands must contain 2 or 3 cards.');
   }
 
   const points = shanKoeMeePoints(cards);
+  const cardCount = cards.length;
+  const tiebreak = sortedTiebreakKeys(cards);
+  // Fewer cards rank higher on ties → invert count in key.
+  const fewerCardsScore = 4 - cardCount;
+
   const rankCounts = new Map();
   for (const card of cards) {
     rankCounts.set(card.rank, (rankCounts.get(card.rank) || 0) + 1);
@@ -69,35 +91,66 @@ function evaluateShanKoeMeeHand(cards) {
     if (count === 3) tripsRank = rank;
   }
 
-  const tiebreak = sortedTiebreakKeys(cards);
+  const flushCards = sameSuitCount(cards);
+  let multiplier = 1;
+  if (tripsRank) multiplier = 5;
+  else if (flushCards === 3) multiplier = 3;
+  else if (cards.length >= 2 && cards[0].suit === cards[1].suit) multiplier = 2;
 
-  // Tong (three of a kind) beats all point hands.
+  // Tong — three of a kind
   if (tripsRank) {
     return {
-      category: 3,
+      category: 5,
       label: `Tong · Three ${tripsRank}s`,
       points,
-      key: [3, TIEBREAK_RANK[tripsRank], ...tiebreak],
+      cardCount,
+      autoShan: false,
+      multiplier,
+      key: [5, TIEBREAK_RANK[tripsRank], fewerCardsScore, ...tiebreak],
     };
   }
 
-  // Three face cards (J/Q/K) — traditional "Shan" special, still below Tong.
-  const allFaces = cards.every((card) => isFaceCard(card.rank));
-  if (allFaces) {
+  // AutoShan / Koe — natural 8 or 9 with exactly 2 cards
+  if (isAutoShan(cards)) {
+    const koeLabel = points === 9 ? 'Koe Mee · Auto 9' : 'AutoShan · Auto 8';
     return {
-      category: 2,
+      category: 4,
+      label: koeLabel,
+      points,
+      cardCount,
+      autoShan: true,
+      multiplier: 5,
+      key: [4, points, fewerCardsScore, ...tiebreak],
+    };
+  }
+
+  // Three face cards (J/Q/K)
+  if (cardCount === 3 && cards.every((card) => isFaceCard(card.rank))) {
+    return {
+      category: 3,
       label: 'Shan · Three faces',
       points,
-      key: [2, points, ...tiebreak],
+      cardCount,
+      autoShan: false,
+      multiplier: flushCards === 3 ? 3 : 1,
+      key: [3, points, fewerCardsScore, ...tiebreak],
     };
   }
 
-  // Normal point hand: 9 is best, 0 is worst.
+  // Point hand — 9 best, 0 worst
+  let label = `${points} points`;
+  if (points === 9) label = '9 points · Koe';
+  if (flushCards === 3) label = `${label} · flush`;
+  else if (multiplier === 2) label = `${label} · suited`;
+
   return {
     category: 1,
-    label: `${points} points`,
+    label,
     points,
-    key: [1, points, ...tiebreak],
+    cardCount,
+    autoShan: false,
+    multiplier,
+    key: [1, points, fewerCardsScore, ...tiebreak],
   };
 }
 
@@ -119,7 +172,7 @@ function findShanKoeMeeWinners(playerHands) {
   let bestEval = null;
 
   for (const entry of playerHands) {
-    if (!Array.isArray(entry.cards) || entry.cards.length !== 3) {
+    if (!Array.isArray(entry.cards) || entry.cards.length < 2 || entry.cards.length > 3) {
       continue;
     }
 
@@ -144,6 +197,7 @@ module.exports = {
   evaluateShanKoeMeeHand,
   compareShanKoeMeeHands,
   findShanKoeMeeWinners,
+  isAutoShan,
   TIEBREAK_RANK,
   SUIT_STRENGTH,
 };

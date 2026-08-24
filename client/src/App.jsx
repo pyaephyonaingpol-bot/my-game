@@ -7,7 +7,7 @@ import './App.css';
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
 
 const GAME_META = {
-  'Shan Koe Mee': { emoji: '🀄', hint: 'Classic 3-card showdown · 5 seats' },
+  'Shan Koe Mee': { emoji: '🀄', hint: 'Deal 2 · Hit or Stay · score to 9' },
   'Koe Mee': { emoji: '🎴', hint: '3-card showdown — 9 is highest' },
   Poker: { emoji: '♠', hint: '5-card poker · 5 seats' },
   Ludo: { emoji: '🎲', hint: 'Race to home with 2–4 players' },
@@ -109,6 +109,16 @@ function App() {
     socket.emit('game:deal');
   };
 
+  const hit = () => {
+    setError('');
+    socket.emit('game:hit');
+  };
+
+  const stay = () => {
+    setError('');
+    socket.emit('game:stay');
+  };
+
   const rollDice = () => {
     setError('');
     socket.emit('game:roll');
@@ -179,6 +189,8 @@ function App() {
                 {currentRoom.gameType} · {currentRoom.occupancy} players ·{' '}
                 {currentRoom.tableSeats || 5} seats
                 {isCardGame && roundPhase === 'dealt' && ' · Round in progress'}
+                {isCardGame && roundPhase === 'drawing' && ' · Hit or Stay'}
+                {isCardGame && roundPhase === 'ready' && ' · Ready for showdown'}
                 {isCardGame && roundPhase === 'waiting' && ' · Waiting for next round'}
               </p>
             </div>
@@ -220,6 +232,8 @@ function App() {
               onStartRound={startRound}
               onBet={placeBet}
               onShowdown={showdown}
+              onHit={hit}
+              onStay={stay}
             />
           )}
 

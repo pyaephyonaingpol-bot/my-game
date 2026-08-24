@@ -102,6 +102,7 @@ function scheduleBotActions(room, applyEngineResult) {
   if (!rules.usesShowdown) return;
 
   const phase = room.game?.phase;
+  const isSkm = room.gameType === 'Shan Koe Mee' || rules.allowsHit;
 
   if (phase === 'waiting') {
     if (room.dealerId && isBot(room.dealerId) && room.players.size >= 2) {
@@ -112,7 +113,29 @@ function scheduleBotActions(room, applyEngineResult) {
     return;
   }
 
-  if (phase === 'dealt') {
+  // Shan Koe Mee: bots Hit/Stay during drawing, then bet + showdown when ready.
+  if (isSkm && phase === 'drawing') {
+    let delay = 500;
+    for (const [playerId] of room.players) {
+      if (!isBot(playerId)) continue;
+      if (room.game.decisions.get(playerId) !== 'pending') continue;
+
+      const cards = room.game.hands.get(playerId) || [];
+      const { shanKoeMeePoints } = require('../games/shanKoeMeeHands');
+      const points = shanKoeMeePoints(cards);
+      // Draw on low totals (0–4), stay on 5+.
+      const action = points <= 4 ? 'hit' : 'stay';
+      scheduleBotAction(
+        room,
+        () => dispatchBotAction(room, playerId, action, {}, applyEngineResult),
+        delay,
+      );
+      delay += 700;
+    }
+    return;
+  }
+
+  if (phase === 'dealt' || phase === 'ready') {
     let delay = 600;
 
     for (const [playerId, player] of room.players) {
@@ -132,7 +155,8 @@ function scheduleBotActions(room, applyEngineResult) {
     scheduleBotAction(
       room,
       () => {
-        if (room.game?.phase !== 'dealt') return;
+        const currentPhase = room.game?.phase;
+        if (currentPhase !== 'dealt' && currentPhase !== 'ready') return;
         if (!isBot(room.dealerId)) return;
         if (room.potCents <= 0) return;
 

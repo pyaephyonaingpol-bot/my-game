@@ -464,6 +464,14 @@ io.on('connection', (socket) => {
     dispatchGameAction(socket, 'startRound', payload, ack);
   });
 
+  socket.on('game:hit', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'hit', payload, ack);
+  });
+
+  socket.on('game:stay', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'stay', payload, ack);
+  });
+
   socket.on('game:roll', (payload = {}, ack) => {
     dispatchGameAction(socket, 'roll', payload, ack);
   });

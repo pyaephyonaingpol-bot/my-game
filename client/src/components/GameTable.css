@@ -194,6 +194,19 @@
   text-overflow: ellipsis;
 }
 
+.seat-decision {
+  font-size: 0.6rem;
+  color: #fde68a;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.muted-inline {
+  font-size: 0.82rem;
+  color: #9aa6c8;
+}
+
 .flying-card {
   position: absolute;
   left: 50%;
