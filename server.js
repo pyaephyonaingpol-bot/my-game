@@ -5,6 +5,13 @@ const cors = require('cors');
 const { Server } = require('socket.io');
 const { GAME_TYPES, DEFAULT_MAX_PLAYERS, createGameEngine } = require('./games');
 const { occupiedSeats } = require('./games/GameEngine');
+const {
+  isBot,
+  countHumans,
+  onHumanJoinedRoom,
+  onRoomDestroyed,
+  scheduleBotActions,
+} = require('./bots/botManager');
 
 const app = express();
 const PORT = 5000;
@@ -69,6 +76,7 @@ function publicRoom(room, viewerId = null) {
 
 function emitRoomState(room) {
   for (const playerId of room.players.keys()) {
+    if (isBot(playerId)) continue;
     const socket = io.sockets.sockets.get(playerId);
     if (socket) {
       socket.emit('room:state', publicRoom(room, playerId));
@@ -157,6 +165,8 @@ function applyEngineResult(room, result, ack) {
 
   emitRoomState(room);
 
+  scheduleBotActions(room, applyEngineResult);
+
   if (typeof ack === 'function') {
     ack({
       event: result.broadcast?.event || 'game:ok',
@@ -206,6 +216,15 @@ function leaveRoom(socket) {
   room.seatOrder = room.seatOrder.filter((id) => id !== socket.id);
 
   if (room.players.size === 0) {
+    onRoomDestroyed(room);
+    rooms.delete(roomId);
+    io.to(socket.id).emit('room:left', { roomId, occupancy: '0/0' });
+    broadcastRooms();
+    return { roomId, roomDeleted: true };
+  }
+
+  if (countHumans(room) === 0) {
+    onRoomDestroyed(room);
     rooms.delete(roomId);
     io.to(socket.id).emit('room:left', { roomId, occupancy: '0/0' });
     broadcastRooms();
@@ -261,6 +280,8 @@ io.on('connection', (socket) => {
     const room = existing
       ? joinMatchRoom(socket, existing, playerName)
       : createMatchRoom(socket, gameType, playerName);
+
+    onHumanJoinedRoom(room, applyEngineResult);
 
     const snapshot = publicRoom(room);
     const event = created ? 'room:created' : 'room:joined';
@@ -343,6 +364,8 @@ io.on('connection', (socket) => {
     playerRoom.set(socket.id, room.id);
     socket.join(room.id);
 
+    onHumanJoinedRoom(room, applyEngineResult);
+
     const snapshot = publicRoom(room);
     reply('room:created', { room: snapshot, occupancy: snapshot.occupancy });
     emitRoomState(room);
@@ -385,6 +408,8 @@ io.on('connection', (socket) => {
     room.engine.onPlayerJoin(room, socket.id);
     playerRoom.set(socket.id, room.id);
     socket.join(room.id);
+
+    onHumanJoinedRoom(room, applyEngineResult);
 
     const snapshot = publicRoom(room);
     reply('room:joined', { room: snapshot, occupancy: snapshot.occupancy });

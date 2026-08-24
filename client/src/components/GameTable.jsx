@@ -215,10 +215,13 @@ export function GameTable({
             revealed &&
             room.lastShowdown?.winnerIds?.includes(slot.playerId);
 
+          const playerRecord = room.players?.find((p) => p.id === slot.playerId);
+          const isBotSeat = Boolean(playerRecord?.isBot);
+
           return (
             <div
               key={slot.seatIndex}
-              className={`table-seat ${slot.occupied ? 'occupied' : 'empty'} ${slot.playerId === socketId ? 'self' : ''} ${isWinner ? 'winner' : ''}`}
+              className={`table-seat ${slot.occupied ? 'occupied' : 'empty'} ${slot.playerId === socketId ? 'self' : ''} ${isWinner ? 'winner' : ''} ${isBotSeat ? 'bot-seat' : ''}`}
               style={{ left: pos.left, top: pos.top, transform: pos.transform }}
             >
               <div className="seat-avatar">
@@ -228,7 +231,8 @@ export function GameTable({
                 {slot.occupied ? (
                   <>
                     {slot.playerName}
-                    {room.players?.find((p) => p.id === slot.playerId)?.isDealer && ' · D'}
+                    {isBotSeat && ' · AI'}
+                    {playerRecord?.isDealer && ' · D'}
                     {slot.playerId === socketId && ' (you)'}
                   </>
                 ) : (
