@@ -41,8 +41,13 @@ function createRoomId() {
   return crypto.randomBytes(4).toString('hex');
 }
 
-function publicRoom(room) {
+function publicRoom(room, viewerId = null) {
   const playerCount = room.players.size;
+  const privateState =
+    viewerId && typeof room.engine.getPrivateState === 'function'
+      ? room.engine.getPrivateState(room, viewerId)
+      : {};
+
   return {
     id: room.id,
     name: room.name,
@@ -58,11 +63,17 @@ function publicRoom(room) {
     ),
     createdAt: room.createdAt,
     ...room.engine.extraPublicState(room),
+    ...privateState,
   };
 }
 
 function emitRoomState(room) {
-  io.to(room.id).emit('room:state', publicRoom(room));
+  for (const playerId of room.players.keys()) {
+    const socket = io.sockets.sockets.get(playerId);
+    if (socket) {
+      socket.emit('room:state', publicRoom(room, playerId));
+    }
+  }
 }
 
 function listRooms() {
@@ -103,6 +114,7 @@ function createMatchRoom(socket, gameType, playerName) {
 
   room.players.set(socket.id, engine.createPlayer(socket.id, playerName));
   engine.initRoom(room);
+  engine.onPlayerJoin(room, socket.id);
   rooms.set(room.id, room);
   playerRoom.set(socket.id, room.id);
   socket.join(room.id);
@@ -132,6 +144,15 @@ function applyEngineResult(room, result, ack) {
       ...result.broadcast.data,
       room: publicRoom(room),
     });
+  }
+
+  if (result.extraBroadcasts) {
+    for (const extra of result.extraBroadcasts) {
+      io.to(room.id).emit(extra.event, {
+        ...extra.data,
+        room: publicRoom(room),
+      });
+    }
   }
 
   emitRoomState(room);
@@ -316,6 +337,7 @@ io.on('connection', (socket) => {
 
     room.players.set(socket.id, engine.createPlayer(socket.id, playerName));
     engine.initRoom(room);
+    engine.onPlayerJoin(room, socket.id);
 
     rooms.set(room.id, room);
     playerRoom.set(socket.id, room.id);
@@ -411,6 +433,10 @@ io.on('connection', (socket) => {
 
   socket.on('game:deal', (payload = {}, ack) => {
     dispatchGameAction(socket, 'deal', payload, ack);
+  });
+
+  socket.on('game:startRound', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'startRound', payload, ack);
   });
 
   socket.on('game:roll', (payload = {}, ack) => {

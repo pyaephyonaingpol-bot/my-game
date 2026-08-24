@@ -1,0 +1,249 @@
+.game-table-wrap {
+  margin: 16px 0;
+}
+
+.game-table {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  aspect-ratio: 16 / 10;
+  min-height: 280px;
+  border-radius: 999px / 42%;
+  background: radial-gradient(circle at 50% 40%, #1a4d35 0%, #0f2e22 55%, #0a1f18 100%);
+  border: 6px solid #2d4a3e;
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.45),
+    0 12px 32px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.table-surface {
+  position: absolute;
+  inset: 12%;
+  border-radius: 999px / 42%;
+  border: 2px solid rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.table-deck {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 20;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.12s ease-out;
+}
+
+.table-deck.dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+.table-deck.ready:hover .deck-card {
+  transform: translateY(-4px);
+}
+
+.deck-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform 0.2s ease;
+}
+
+.deck-card-1 {
+  transform: translate(0, 0) rotate(-2deg);
+  z-index: 3;
+}
+
+.deck-card-2 {
+  transform: translate(3px, 3px) rotate(1deg);
+  z-index: 2;
+}
+
+.deck-card-3 {
+  transform: translate(6px, 6px) rotate(3deg);
+  z-index: 1;
+}
+
+.deck-label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  margin-top: 10px;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.65);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.table-seat {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 72px;
+  text-align: center;
+}
+
+.table-seat.empty .seat-avatar {
+  opacity: 0.35;
+  border-style: dashed;
+}
+
+.table-seat.self .seat-avatar {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.35);
+}
+
+.table-seat.winner .seat-avatar {
+  border-color: #22c55e;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.5);
+}
+
+.seat-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #151b31;
+  border: 2px solid #4a5568;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.seat-name {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.85);
+  max-width: 100px;
+  line-height: 1.2;
+}
+
+.seat-balance {
+  font-size: 0.68rem;
+  color: #86efac;
+  font-variant-numeric: tabular-nums;
+}
+
+.seat-hand {
+  display: flex;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.seat-hand .seat-card {
+  min-width: 30px;
+  height: 40px;
+  font-size: 0.72rem;
+}
+
+.flying-card {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 30;
+  transform: translate(-50%, -50%);
+  animation: card-fly-to-seat 420ms ease-in-out forwards;
+  pointer-events: none;
+}
+
+@keyframes card-fly-to-seat {
+  0% {
+    left: 50%;
+    top: 46%;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  40% {
+    transform: translate(-50%, -60%) scale(1.08) rotate(-8deg);
+    opacity: 1;
+  }
+  100% {
+    left: var(--to-left);
+    top: var(--to-top);
+    transform: var(--to-transform) translate(calc(var(--card-index) * 6px), -8px) scale(0.92)
+      rotate(2deg);
+    opacity: 1;
+  }
+}
+
+.table-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  justify-content: center;
+}
+
+.hand-label-inline {
+  font-size: 0.85rem;
+  color: #86efac;
+  font-weight: 600;
+}
+
+.card-face {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 56px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  font-weight: 700;
+  line-height: 1.1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.card-face.red {
+  color: #dc2626;
+}
+
+.card-face.black {
+  color: #1e293b;
+}
+
+.card-rank {
+  font-size: 0.95rem;
+}
+
+.card-suit {
+  font-size: 1.1rem;
+}
+
+.card-back {
+  background: linear-gradient(145deg, #4c1d95, #6d28d9);
+  border-color: #7c3aed;
+  color: transparent;
+  position: relative;
+}
+
+.card-back::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+}
+
+@media (max-width: 600px) {
+  .game-table {
+    min-height: 240px;
+  }
+
+  .seat-name {
+    max-width: 72px;
+    font-size: 0.65rem;
+  }
+}

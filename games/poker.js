@@ -1,8 +1,13 @@
-const { CardBankerEngine } = require('./cardBankerEngine');
+const { CardShowdownEngine } = require('./cardShowdownEngine');
+const { evaluatePokerHand, findPokerWinners } = require('./pokerHands');
 
-class PokerEngine extends CardBankerEngine {
+class PokerEngine extends CardShowdownEngine {
   constructor() {
-    super('Poker');
+    super('Poker', {
+      cardsPerPlayer: 5,
+      evaluateHand: evaluatePokerHand,
+      findWinners: findPokerWinners,
+    });
   }
 }
 

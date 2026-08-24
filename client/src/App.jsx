@@ -1,15 +1,31 @@
 import { useEffect, useState } from 'react';
 import { socket, SOCKET_URL } from './socket';
+import { GameTable } from './components/GameTable';
+import { CardFace } from './components/Card';
 import './App.css';
 
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
 
 const GAME_META = {
-  'Shan Koe Mee': { emoji: '🀄', hint: 'Classic 2–3 card showdown' },
+  'Shan Koe Mee': { emoji: '🀄', hint: 'Classic 3-card showdown · 5 seats' },
   'Koe Mee': { emoji: '🎴', hint: '3-card showdown — 9 is highest' },
-  Poker: { emoji: '♠', hint: 'Tables for Texas-style play' },
+  Poker: { emoji: '♠', hint: '5-card poker · 5 seats' },
   Ludo: { emoji: '🎲', hint: 'Race to home with 2–4 players' },
 };
+
+function HandDisplay({ cards, label, compact = false }) {
+  if (!cards?.length) return null;
+  return (
+    <div className={`hand-display ${compact ? 'compact' : ''}`}>
+      <div className="card-row">
+        {cards.map((card) => (
+          <CardFace key={card} card={card} />
+        ))}
+      </div>
+      {label && <span className="hand-label">{label}</span>}
+    </div>
+  );
+}
 
 function App() {
   const [connected, setConnected] = useState(socket.connected);
@@ -83,9 +99,14 @@ function App() {
     socket.emit('game:bet', { amount });
   };
 
-  const endRound = (winnerId) => {
+  const startRound = () => {
     setError('');
-    socket.emit('game:endRound', { winnerId });
+    socket.emit('game:startRound');
+  };
+
+  const showdown = () => {
+    setError('');
+    socket.emit('game:deal');
   };
 
   const rollDice = () => {
@@ -93,15 +114,11 @@ function App() {
     socket.emit('game:roll');
   };
 
-  const dealKoeMee = () => {
-    setError('');
-    socket.emit('game:deal');
-  };
-
   const rules = currentRoom?.rules || {};
   const isDealer = Boolean(rules.usesDealerRotation && currentRoom?.dealerId === socket.id);
-  const canSettle =
-    !rules.usesShowdown && (rules.usesDealerRotation ? isDealer : Boolean(rules.usesPot));
+  const roundPhase = currentRoom?.roundPhase || 'waiting';
+  const cardsPerPlayer = rules.cardsPerPlayer || 0;
+  const isCardGame = rules.usesShowdown && cardsPerPlayer > 0;
 
   return (
     <div className="app">
@@ -159,13 +176,17 @@ function App() {
             <div>
               <h2 className="section-title">You are in {currentRoom.name}</h2>
               <p className="muted">
-                {currentRoom.gameType} · {currentRoom.occupancy} players
+                {currentRoom.gameType} · {currentRoom.occupancy} players ·{' '}
+                {currentRoom.tableSeats || 5} seats
+                {isCardGame && roundPhase === 'dealt' && ' · Round in progress'}
+                {isCardGame && roundPhase === 'waiting' && ' · Waiting for next round'}
               </p>
             </div>
             <button type="button" className="danger" onClick={leaveRoom}>
               Leave room
             </button>
           </div>
+
           {(rules.usesDealerRotation || rules.usesCommission || rules.usesPot) && (
             <div className="stats">
               {rules.usesDealerRotation && (
@@ -190,6 +211,18 @@ function App() {
               )}
             </div>
           )}
+
+          {isCardGame && (
+            <GameTable
+              room={currentRoom}
+              socketId={socket.id}
+              isDealer={isDealer}
+              onStartRound={startRound}
+              onBet={placeBet}
+              onShowdown={showdown}
+            />
+          )}
+
           {currentRoom.gameType === 'Ludo' && (
             <div className="table-actions">
               <button
@@ -207,59 +240,47 @@ function App() {
               </span>
             </div>
           )}
-          {rules.usesPot && (
-            <div className="table-actions">
-              <button type="button" className="ghost" onClick={() => placeBet(10)}>
-                Bet $10
-              </button>
-              <button type="button" className="ghost" onClick={() => placeBet(50)}>
-                Bet $50
-              </button>
-              {rules.usesShowdown && (
-                <button type="button" className="primary" disabled={!isDealer} onClick={dealKoeMee}>
-                  Deal 3-card showdown
-                </button>
-              )}
+
+          {currentRoom.lastShowdown?.hands?.length > 0 && (
+            <div className="showdown-results">
+              <h3 className="hand-title">Last showdown</h3>
+              <ul className="player-list showdown-list">
+                {currentRoom.lastShowdown.hands.map((hand) => (
+                  <li key={hand.playerId} className={hand.won ? 'winner-row' : ''}>
+                    <div className="player-hand-row">
+                      <span className="player-name">
+                        {hand.playerName}
+                        {hand.won ? ' · Winner' : ''}
+                      </span>
+                      <HandDisplay cards={hand.cards} label={hand.label} compact />
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
-          {currentRoom.lastShowdown?.hands?.length > 0 && (
+
+          {!isCardGame && (
             <ul className="player-list">
-              {currentRoom.lastShowdown.hands.map((hand) => (
-                <li key={hand.playerId}>
+              {currentRoom.players?.map((player) => (
+                <li key={player.id}>
                   <span>
-                    {hand.playerName}: {hand.cards.join(' ')} · {hand.label}
-                    {hand.won ? ' · Winner' : ''}
+                    {player.name}
+                    {player.isDealer ? ' · Dealer' : ''}
+                    {player.isTurn ? ' · Turn' : ''}
+                    {player.id === socket.id ? ' (you)' : ''}
+                    {typeof player.position === 'number' && currentRoom.gameType === 'Ludo'
+                      ? ` · space ${player.position}`
+                      : ''}
+                  </span>
+                  <span>
+                    {currentRoom.gameType !== 'Ludo' &&
+                      `$${Number(player.balance || 0).toFixed(2)}`}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-          <ul className="player-list">
-            {currentRoom.players?.map((player) => (
-              <li key={player.id}>
-                <span>
-                  {player.name}
-                  {player.isDealer ? ' · Dealer' : ''}
-                  {player.isTurn ? ' · Turn' : ''}
-                  {player.id === socket.id ? ' (you)' : ''}
-                  {typeof player.position === 'number' && currentRoom.gameType === 'Ludo'
-                    ? ` · space ${player.position}`
-                    : ''}
-                </span>
-                <span>
-                  {currentRoom.gameType !== 'Ludo' && `$${Number(player.balance || 0).toFixed(2)}`}
-                  {canSettle && (
-                    <>
-                      {' '}
-                      <button type="button" className="primary" onClick={() => endRound(player.id)}>
-                        Winner
-                      </button>
-                    </>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
         </section>
       )}
     </div>
