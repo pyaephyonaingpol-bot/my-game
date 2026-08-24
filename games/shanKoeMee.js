@@ -1,8 +1,13 @@
-const { CardBankerEngine } = require('./cardBankerEngine');
+const { CardShowdownEngine } = require('./cardShowdownEngine');
+const { evaluateShanKoeMeeHand, findShanKoeMeeWinners } = require('./shanKoeMeeHands');
 
-class ShanKoeMeeEngine extends CardBankerEngine {
+class ShanKoeMeeEngine extends CardShowdownEngine {
   constructor() {
-    super('Shan Koe Mee');
+    super('Shan Koe Mee', {
+      cardsPerPlayer: 3,
+      evaluateHand: evaluateShanKoeMeeHand,
+      findWinners: findShanKoeMeeWinners,
+    });
   }
 }
 

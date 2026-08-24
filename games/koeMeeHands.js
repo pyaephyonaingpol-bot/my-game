@@ -1,6 +1,4 @@
-const SUITS = ['s', 'h', 'd', 'c'];
-const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
+const { createDeck, formatCard, isPictureCard } = require('./cards');
 
 /** In Koe Mee, 9 is the strongest rank, then 8 … 2, Ace, then face cards. */
 const RANK_STRENGTH = {
@@ -21,22 +19,8 @@ const RANK_STRENGTH = {
 
 function pipValue(rank) {
   if (rank === 'A') return 1;
-  if (rank === '10' || rank === 'J' || rank === 'Q' || rank === 'K') return 0;
+  if (isPictureCard(rank)) return 0;
   return Number(rank);
-}
-
-function createDeck() {
-  const deck = [];
-  for (const suit of SUITS) {
-    for (const rank of RANKS) {
-      deck.push({ rank, suit, code: `${rank}${suit}` });
-    }
-  }
-  return deck;
-}
-
-function formatCard(card) {
-  return `${card.rank}${SUIT_SYMBOL[card.suit]}`;
 }
 
 function koeMeePoints(cards) {

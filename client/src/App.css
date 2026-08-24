@@ -291,6 +291,103 @@
   gap: 12px;
   padding: 8px 0;
   border-top: 1px solid #243056;
+  align-items: center;
+}
+
+.my-hand-panel {
+  background: #0e1428;
+  border: 1px solid #3b4f8a;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.hand-title {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: #9aa6c8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.hand-display {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hand-display.compact {
+  gap: 4px;
+}
+
+.card-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-face {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 56px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  font-weight: 700;
+  line-height: 1.1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.card-face.compact {
+  min-width: 34px;
+  height: 46px;
+  font-size: 0.85rem;
+}
+
+.card-face.red {
+  color: #dc2626;
+}
+
+.card-face.black {
+  color: #1e293b;
+}
+
+.card-rank {
+  font-size: 0.95rem;
+}
+
+.card-suit {
+  font-size: 1.1rem;
+}
+
+.hand-label {
+  font-size: 0.82rem;
+  color: #86efac;
+  font-weight: 600;
+}
+
+.player-hand-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.showdown-results {
+  margin-bottom: 12px;
+}
+
+.showdown-list .winner-row {
+  background: rgba(34, 197, 94, 0.08);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.player-name {
+  font-weight: 600;
 }
 
 @media (max-width: 720px) {

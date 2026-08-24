@@ -41,8 +41,13 @@ function createRoomId() {
   return crypto.randomBytes(4).toString('hex');
 }
 
-function publicRoom(room) {
+function publicRoom(room, viewerId = null) {
   const playerCount = room.players.size;
+  const privateState =
+    viewerId && typeof room.engine.getPrivateState === 'function'
+      ? room.engine.getPrivateState(room, viewerId)
+      : {};
+
   return {
     id: room.id,
     name: room.name,
@@ -58,11 +63,17 @@ function publicRoom(room) {
     ),
     createdAt: room.createdAt,
     ...room.engine.extraPublicState(room),
+    ...privateState,
   };
 }
 
 function emitRoomState(room) {
-  io.to(room.id).emit('room:state', publicRoom(room));
+  for (const playerId of room.players.keys()) {
+    const socket = io.sockets.sockets.get(playerId);
+    if (socket) {
+      socket.emit('room:state', publicRoom(room, playerId));
+    }
+  }
 }
 
 function listRooms() {
@@ -411,6 +422,10 @@ io.on('connection', (socket) => {
 
   socket.on('game:deal', (payload = {}, ack) => {
     dispatchGameAction(socket, 'deal', payload, ack);
+  });
+
+  socket.on('game:startRound', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'startRound', payload, ack);
   });
 
   socket.on('game:roll', (payload = {}, ack) => {
