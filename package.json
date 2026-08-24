@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Multiplayer game platform",
   "main": "server.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node server.js",
     "client": "npm run dev --prefix client",
