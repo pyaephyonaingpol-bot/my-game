@@ -1,0 +1,169 @@
+const crypto = require('crypto');
+
+const BOT_ID_PREFIX = 'bot-';
+const BOT_NAMES = ['Ace', 'Kitty', 'Moe', 'Lucky', 'Jade'];
+const BOT_ACTION_DELAY_MS = 900;
+
+/** roomId -> timeout handles */
+const botTimers = new Map();
+
+function isBot(playerId) {
+  return typeof playerId === 'string' && playerId.startsWith(BOT_ID_PREFIX);
+}
+
+function countHumans(room) {
+  let count = 0;
+  for (const playerId of room.players.keys()) {
+    if (!isBot(playerId)) count += 1;
+  }
+  return count;
+}
+
+function clearBotTimers(room) {
+  const timers = botTimers.get(room.id);
+  if (!timers) return;
+  timers.forEach((timer) => clearTimeout(timer));
+  botTimers.delete(room.id);
+}
+
+function scheduleBotAction(room, fn, delayMs = BOT_ACTION_DELAY_MS) {
+  if (!botTimers.has(room.id)) {
+    botTimers.set(room.id, []);
+  }
+  const timer = setTimeout(() => {
+    const list = botTimers.get(room.id);
+    if (list) {
+      const index = list.indexOf(timer);
+      if (index >= 0) list.splice(index, 1);
+    }
+    fn();
+  }, delayMs);
+  botTimers.get(room.id).push(timer);
+}
+
+function createBotId() {
+  return `${BOT_ID_PREFIX}${crypto.randomBytes(4).toString('hex')}`;
+}
+
+function addBotToRoom(room) {
+  if (room.players.size >= room.maxPlayers) return null;
+
+  const botId = createBotId();
+  const nameIndex = room.players.size % BOT_NAMES.length;
+  const player = room.engine.createPlayer(botId, `Bot ${BOT_NAMES[nameIndex]}`);
+  player.isBot = true;
+
+  room.players.set(botId, player);
+  room.seatOrder.push(botId);
+  room.engine.onPlayerJoin(room, botId);
+
+  return botId;
+}
+
+function fillRoomWithBots(room) {
+  const added = [];
+  while (room.players.size < room.maxPlayers) {
+    const botId = addBotToRoom(room);
+    if (!botId) break;
+    added.push(botId);
+  }
+  return added;
+}
+
+function dispatchBotAction(room, botId, action, payload, applyEngineResult) {
+  if (!room.players.has(botId) || !isBot(botId)) return;
+
+  const fakeSocket = { id: botId };
+  const result = room.engine.handle(action, { room, socket: fakeSocket, payload });
+  if (result?.error) {
+    console.warn(`Bot ${botId} action ${action} failed: ${result.error}`);
+    return;
+  }
+
+  applyEngineResult(room, result);
+}
+
+function scheduleBotActions(room, applyEngineResult) {
+  if (!room || countHumans(room) === 0) return;
+
+  clearBotTimers(room);
+
+  if (room.gameType === 'Ludo') {
+    const turnId = room.game?.turnPlayerId;
+    if (turnId && isBot(turnId) && !room.game?.winnerId) {
+      scheduleBotAction(room, () => {
+        dispatchBotAction(room, turnId, 'roll', {}, applyEngineResult);
+      }, 1200);
+    }
+    return;
+  }
+
+  const rules = room.engine.rules || {};
+  if (!rules.usesShowdown) return;
+
+  const phase = room.game?.phase;
+
+  if (phase === 'waiting') {
+    if (room.dealerId && isBot(room.dealerId) && room.players.size >= 2) {
+      scheduleBotAction(room, () => {
+        dispatchBotAction(room, room.dealerId, 'startRound', {}, applyEngineResult);
+      }, 1500);
+    }
+    return;
+  }
+
+  if (phase === 'dealt') {
+    let delay = 600;
+
+    for (const [playerId, player] of room.players) {
+      if (!isBot(playerId)) continue;
+      const betCents = room.bets.get(playerId) || 0;
+      if (betCents > 0) continue;
+      if (player.balanceCents < 1000) continue;
+
+      scheduleBotAction(
+        room,
+        () => dispatchBotAction(room, playerId, 'bet', { amount: 10 }, applyEngineResult),
+        delay,
+      );
+      delay += 800;
+    }
+
+    scheduleBotAction(
+      room,
+      () => {
+        if (room.game?.phase !== 'dealt') return;
+        if (!isBot(room.dealerId)) return;
+        if (room.potCents <= 0) return;
+
+        const allBet = [...room.players.keys()].every(
+          (id) => (room.bets.get(id) || 0) > 0,
+        );
+        if (!allBet) return;
+
+        dispatchBotAction(room, room.dealerId, 'showdown', {}, applyEngineResult);
+      },
+      delay + 400,
+    );
+  }
+}
+
+function onHumanJoinedRoom(room, applyEngineResult) {
+  fillRoomWithBots(room);
+  scheduleBotActions(room, applyEngineResult);
+}
+
+function onRoomDestroyed(room) {
+  clearBotTimers(room);
+}
+
+module.exports = {
+  BOT_ID_PREFIX,
+  isBot,
+  countHumans,
+  clearBotTimers,
+  fillRoomWithBots,
+  onHumanJoinedRoom,
+  onRoomDestroyed,
+  scheduleBotActions,
+};

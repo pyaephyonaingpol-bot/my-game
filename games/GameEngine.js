@@ -53,6 +53,7 @@ class GameEngine {
       name: player.name,
       balance: fromCents(player.balanceCents),
       isDealer: false,
+      isBot: Boolean(player.isBot),
     };
   }
 

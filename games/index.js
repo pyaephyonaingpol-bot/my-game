@@ -6,9 +6,9 @@ const { LudoEngine } = require('./ludo');
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
 
 const DEFAULT_MAX_PLAYERS = {
-  'Shan Koe Mee': 4,
-  'Koe Mee': 4,
-  Poker: 6,
+  'Shan Koe Mee': 5,
+  'Koe Mee': 5,
+  Poker: 5,
   Ludo: 4,
 };
 

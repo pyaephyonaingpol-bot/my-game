@@ -1,6 +1,15 @@
 const { CardBankerEngine } = require('./cardBankerEngine');
 const { COMMISSION_RATE, fromCents } = require('./GameEngine');
 const { createDeck, shuffle, formatCard } = require('./cards');
+const { TABLE_SEAT_COUNT } = require('./tableConstants');
+const {
+  createEmptySeatSlots,
+  seatedPlayers,
+  publicSeatSlots,
+  seatIndexForPlayer,
+} = require('./tableSeats');
+
+const DEAL_ANIMATION_MS_PER_CARD = 180;
 
 /**
  * Base engine for card games that deal hands, compare them, and settle the pot.
@@ -11,15 +20,37 @@ class CardShowdownEngine extends CardBankerEngine {
     super(gameType);
     this.rules.usesShowdown = true;
     this.rules.cardsPerPlayer = cardsPerPlayer;
+    this.rules.tableSeats = TABLE_SEAT_COUNT;
     this.evaluateHand = evaluateHand;
     this.findWinners = findWinners;
   }
 
   initRoom(room) {
     super.initRoom(room);
+    room.seatSlots = createEmptySeatSlots();
     room.game.phase = 'waiting';
     room.game.hands = new Map();
     room.game.lastShowdown = null;
+    room.game.revealed = false;
+  }
+
+  onPlayerJoin(room, playerId) {
+    super.onPlayerJoin(room);
+    const { assignSeat } = require('./tableSeats');
+    assignSeat(room, playerId);
+  }
+
+  onPlayerLeave(room, playerId) {
+    const { freeSeat } = require('./tableSeats');
+    freeSeat(room, playerId);
+    super.onPlayerLeave(room, playerId);
+  }
+
+  publicPlayer(player, room) {
+    return {
+      ...super.publicPlayer(player, room),
+      seatIndex: seatIndexForPlayer(room, player.id),
+    };
   }
 
   extraPublicState(room) {
@@ -32,6 +63,7 @@ class CardShowdownEngine extends CardBankerEngine {
         playerHands.push({
           playerId,
           playerName: player.name,
+          seatIndex: seatIndexForPlayer(room, playerId),
           cardCount: 0,
           cards: null,
           label: null,
@@ -39,7 +71,7 @@ class CardShowdownEngine extends CardBankerEngine {
         continue;
       }
 
-      const revealed = room.game.phase === 'settled';
+      const revealed = room.game.revealed;
       let label = null;
       if (revealed) {
         label = this.evaluateHand(cards).label;
@@ -48,6 +80,7 @@ class CardShowdownEngine extends CardBankerEngine {
       playerHands.push({
         playerId,
         playerName: player.name,
+        seatIndex: seatIndexForPlayer(room, playerId),
         cardCount: cards.length,
         cards: revealed ? cards.map(formatCard) : null,
         label,
@@ -57,6 +90,9 @@ class CardShowdownEngine extends CardBankerEngine {
     return {
       ...super.extraPublicState(room),
       roundPhase: room.game.phase,
+      tableSeats: TABLE_SEAT_COUNT,
+      seatSlots: publicSeatSlots(room),
+      revealed: room.game.revealed,
       playerHands,
       lastShowdown: room.game.lastShowdown,
     };
@@ -79,11 +115,11 @@ class CardShowdownEngine extends CardBankerEngine {
   }
 
   dealHands(room) {
-    const seats = room.seatOrder.filter((id) => room.players.has(id));
+    const seats = seatedPlayers(room);
     const deck = shuffle(createDeck());
     const hands = new Map();
 
-    for (const playerId of seats) {
+    for (const { playerId } of seats) {
       const cards = [];
       for (let i = 0; i < this.rules.cardsPerPlayer; i += 1) {
         cards.push(deck.pop());
@@ -92,6 +128,30 @@ class CardShowdownEngine extends CardBankerEngine {
     }
 
     return hands;
+  }
+
+  buildDealDeliveries(room) {
+    const deliveries = [];
+    let delayMs = 0;
+    const seats = seatedPlayers(room);
+
+    for (let cardIndex = 0; cardIndex < this.rules.cardsPerPlayer; cardIndex += 1) {
+      for (const { playerId, seatIndex } of seats) {
+        const cards = room.game.hands.get(playerId);
+        if (!cards?.[cardIndex]) continue;
+
+        deliveries.push({
+          playerId,
+          seatIndex,
+          card: formatCard(cards[cardIndex]),
+          cardIndex,
+          delayMs,
+        });
+        delayMs += DEAL_ANIMATION_MS_PER_CARD;
+      }
+    }
+
+    return deliveries;
   }
 
   formatPublicHands(room, winnerIds) {
@@ -148,6 +208,9 @@ class CardShowdownEngine extends CardBankerEngine {
     room.game.hands = this.dealHands(room);
     room.game.phase = 'dealt';
     room.game.lastShowdown = null;
+    room.game.revealed = false;
+
+    const deliveries = this.buildDealDeliveries(room);
 
     return {
       broadcast: {
@@ -156,8 +219,19 @@ class CardShowdownEngine extends CardBankerEngine {
           gameType: this.gameType,
           cardsPerPlayer: this.rules.cardsPerPlayer,
           dealerId: room.dealerId,
+          deliveries,
         },
       },
+      extraBroadcasts: [
+        {
+          event: 'game:cardsDealt',
+          data: {
+            gameType: this.gameType,
+            cardsPerPlayer: this.rules.cardsPerPlayer,
+            deliveries,
+          },
+        },
+      ],
     };
   }
 
@@ -193,6 +267,7 @@ class CardShowdownEngine extends CardBankerEngine {
 
     const publicHands = this.formatPublicHands(room, winnerIds);
     room.game.lastShowdown = { hands: publicHands, winnerIds };
+    room.game.revealed = true;
     room.game.phase = 'waiting';
 
     const winnerNames = winnerIds.map((id) => room.players.get(id).name);
