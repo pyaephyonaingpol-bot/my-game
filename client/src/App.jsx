@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { socket } from './socket';
+import { socket, SOCKET_URL } from './socket';
 import './App.css';
 
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
@@ -112,7 +112,7 @@ function App() {
         </div>
         <div className={`status ${connected ? 'online' : ''}`}>
           <span className="dot" />
-          {connected ? 'Connected to :5000' : 'Connecting…'}
+          {connected ? `Connected to ${SOCKET_URL.replace(/^https?:\/\//, '')}` : 'Connecting…'}
         </div>
         <label className="player-field">
           Display name
