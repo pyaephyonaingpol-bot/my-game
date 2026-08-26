@@ -342,13 +342,16 @@ export function GameTable({
         {allowsHit && roundPhase === 'drawing' && (
           <>
             <button type="button" className="primary" disabled={!canHit} onClick={onHit}>
-              Draw 3rd card
+              Draw Card
             </button>
             <button type="button" className="ghost" disabled={!canStay} onClick={onStay}>
               Stay
             </button>
             {room.myHand?.autoShan && (
-              <span className="hand-label-inline">AutoShan — standing</span>
+              <span className="hand-label-inline">AutoShan (8/9) — standing</span>
+            )}
+            {!canHit && !canStay && !room.myHand?.autoShan && room.myDecision && (
+              <span className="muted-inline">You chose: {room.myDecision}</span>
             )}
           </>
         )}
