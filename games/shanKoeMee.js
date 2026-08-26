@@ -13,6 +13,7 @@ const {
 const {
   evaluateShanKoeMeeHand,
   findShanKoeMeeWinners,
+  comparePlayerVsBank,
   isAutoShan,
   shanKoeMeePoints,
 } = require('./shanKoeMeeHands');
@@ -22,11 +23,14 @@ const INITIAL_CARDS = 2;
 const MAX_CARDS = 3;
 
 /**
- * Shan Koe Mee state machine:
- *   waiting  → startRound deals exactly 2 cards
- *   drawing  → each player Hit (3rd card) or Stay; AutoShan (8/9) auto-stays
- *   ready    → all decisions done; dealer can showdown (after bets)
- *   waiting  → after showdown (hands cleared; results in lastShowdown)
+ * Shan Koe Mee state machine (Bank / Dealer rules):
+ *   waiting  → Bank deals exactly 2 cards
+ *   drawing  → Hit/Stay (AutoShan 8/9 auto-stays)
+ *   ready    → players bet vs Bank; Bank settles showdown
+ *   waiting  → after player-vs-bank payouts; Bank rotates every N rounds
+ *
+ * Each non-bank player is compared individually against the Bank hand.
+ * Ties go to the Bank (traditional house edge).
  */
 class ShanKoeMeeEngine extends CardBankerEngine {
   constructor() {
@@ -35,6 +39,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     this.rules.cardsPerPlayer = INITIAL_CARDS;
     this.rules.maxCardsPerPlayer = MAX_CARDS;
     this.rules.allowsHit = true;
+    this.rules.versusBank = true;
     this.rules.tableSeats = TABLE_SEAT_COUNT;
     this.evaluateHand = evaluateShanKoeMeeHand;
     this.findWinners = findShanKoeMeeWinners;
@@ -73,11 +78,15 @@ class ShanKoeMeeEngine extends CardBankerEngine {
   publicPlayer(player, room) {
     const decision = room.game.decisions?.get(player.id) || null;
     const cards = room.game.hands?.get(player.id) || [];
+    const isBank = room.dealerId === player.id;
     return {
       ...super.publicPlayer(player, room),
       seatIndex: seatIndexForPlayer(room, player.id),
       decision,
       cardCount: cards.length,
+      isBank,
+      isDealer: isBank,
+      betAgainstBank: fromCents(room.bets.get(player.id) || 0),
       needsDecision:
         room.game.phase === 'drawing' &&
         decision === 'pending' &&
@@ -87,6 +96,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
   extraPublicState(room) {
     const inPlay = room.game.phase === 'drawing' || room.game.phase === 'ready';
+    const banker = room.dealerId ? room.players.get(room.dealerId) : null;
     const playerHands = [];
 
     for (const playerId of room.seatOrder) {
@@ -94,6 +104,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       const cards = room.game.hands.get(playerId);
       const player = room.players.get(playerId);
       const decision = room.game.decisions.get(playerId) || null;
+      const isBank = playerId === room.dealerId;
 
       if (!cards || !inPlay) {
         playerHands.push({
@@ -106,6 +117,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           points: null,
           decision: inPlay ? decision : null,
           autoShan: false,
+          isBank,
+          betAgainstBank: fromCents(room.bets.get(playerId) || 0),
         });
         continue;
       }
@@ -124,6 +137,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         points: evaluation?.points ?? null,
         decision,
         autoShan,
+        isBank,
+        betAgainstBank: fromCents(room.bets.get(playerId) || 0),
       });
     }
 
@@ -141,9 +156,24 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       lastShowdown: room.game.lastShowdown,
       pendingDecisions: pendingCount,
       allowsHit: true,
+      versusBank: true,
+      bankerId: room.dealerId,
+      bankerName: banker?.name || null,
+      bankSeatIndex: seatIndexForPlayer(room, room.dealerId),
+      totalAgainstBank: fromCents(room.potCents),
       initialCards: INITIAL_CARDS,
       maxCards: MAX_CARDS,
     };
+  }
+
+  /**
+   * Players bet against the Bank. The Bank seat cannot place a vs-bank wager.
+   */
+  placeBet(room, socket, payload) {
+    if (socket.id === room.dealerId) {
+      return { error: 'The Bank does not bet against itself. Other players bet vs Bank.' };
+    }
+    return super.placeBet(room, socket, payload);
   }
 
   getPrivateState(room, playerId) {
@@ -388,8 +418,10 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     };
   }
 
-  formatPublicHands(room, winnerIds) {
+  formatPublicHands(room, comparisons, bankEval) {
     const publicHands = [];
+    const bankerId = room.dealerId;
+
     for (const playerId of room.seatOrder) {
       if (!room.players.has(playerId)) continue;
       const cards = room.game.hands.get(playerId);
@@ -397,6 +429,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
       const evaluation = evaluateShanKoeMeeHand(cards);
       const player = room.players.get(playerId);
+      const isBank = playerId === bankerId;
+      const match = comparisons.find((c) => c.playerId === playerId);
+
       publicHands.push({
         playerId,
         playerName: player.name,
@@ -407,34 +442,111 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         multiplier: evaluation.multiplier,
         cardCount: cards.length,
         autoShan: evaluation.autoShan,
-        won: winnerIds.includes(playerId),
+        isBank,
+        vsBank: isBank
+          ? 'bank'
+          : match?.winner === 'player'
+            ? 'win'
+            : match?.winner === 'bank'
+              ? 'lose'
+              : 'push',
+        resultLabel: isBank
+          ? 'BANK'
+          : match?.winner === 'player'
+            ? `Beat Bank · +$${fromCents(match.payoutCents || 0).toFixed(2)}`
+            : match?.tied
+              ? 'Tie · Bank takes'
+              : `Lost to Bank · -$${fromCents(match.betCents || 0).toFixed(2)}`,
+        won: !isBank && match?.winner === 'player',
+        betAgainstBank: fromCents(match?.betCents || room.bets.get(playerId) || 0),
       });
     }
+
     return publicHands;
   }
 
-  settleShowdown(room, winnerIds) {
+  /**
+   * Settle each non-bank player against the Bank individually.
+   * Player win: Bank pays stake × multiplier (minus commission on winnings).
+   * Bank win or tie: Bank keeps the player's stake.
+   */
+  settleVersusBank(room, bankCards) {
+    const bankerId = room.dealerId;
+    const banker = room.players.get(bankerId);
+    const comparisons = [];
+    let totalCommissionCents = 0;
+    let bankNetCents = 0;
+    let playerWins = 0;
+    let bankWins = 0;
+
+    for (const [playerId, betCents] of room.bets) {
+      if (playerId === bankerId) continue;
+      if (betCents <= 0) continue;
+
+      const player = room.players.get(playerId);
+      const playerCards = room.game.hands.get(playerId);
+      if (!player || !playerCards) continue;
+
+      const vs = comparePlayerVsBank(playerCards, bankCards);
+      const mult = Math.max(1, vs.playerEval.multiplier || 1);
+      let payoutCents = 0;
+      let tied = vs.result === 'tie';
+
+      if (vs.winner === 'player') {
+        // Bank pays winnings = stake × multiplier; stake is returned to player.
+        let winCents = betCents * mult;
+        if (banker.balanceCents < winCents) {
+          winCents = Math.max(0, banker.balanceCents);
+        }
+        const commissionCents = Math.round(winCents * COMMISSION_RATE);
+        const netWinCents = winCents - commissionCents;
+        banker.balanceCents -= winCents;
+        player.balanceCents += betCents + netWinCents;
+        totalCommissionCents += commissionCents;
+        payoutCents = betCents + netWinCents;
+        bankNetCents -= winCents;
+        playerWins += 1;
+      } else {
+        // Bank keeps the stake (already deducted from player into pot).
+        banker.balanceCents += betCents;
+        bankNetCents += betCents;
+        bankWins += 1;
+      }
+
+      comparisons.push({
+        playerId,
+        playerName: player.name,
+        betCents,
+        payoutCents,
+        winner: vs.winner,
+        tied,
+        multiplier: mult,
+        playerPoints: vs.playerEval.points,
+        playerLabel: vs.playerEval.label,
+        bankPoints: vs.bankEval.points,
+        bankLabel: vs.bankEval.label,
+      });
+    }
+
+    room.totalCommissionCents += totalCommissionCents;
     const potCents = room.potCents;
-    const commissionCents = Math.round(potCents * COMMISSION_RATE);
-    const netCents = potCents - commissionCents;
-    const share = Math.floor(netCents / Math.max(1, winnerIds.length));
-    const remainder = netCents - share * winnerIds.length;
-
-    winnerIds.forEach((playerId, index) => {
-      const extra = index === 0 ? remainder : 0;
-      room.players.get(playerId).balanceCents += share + extra;
-    });
-
-    room.totalCommissionCents += commissionCents;
     room.potCents = 0;
     room.bets.clear();
 
-    return { potCents, commissionCents, netCents };
+    return {
+      comparisons,
+      totalCommissionCents,
+      bankNetCents,
+      potCents,
+      playerWins,
+      bankWins,
+      bankEval: evaluateShanKoeMeeHand(bankCards),
+    };
   }
 
   showdown(room, socket) {
     if (socket.id !== room.dealerId) {
-      return { error: 'Only the current dealer can settle the showdown.' };
+      return { error: 'Only the Bank can settle the showdown.' };
     }
     if (room.players.size < 2) {
       return { error: 'Shan Koe Mee needs at least 2 players.' };
@@ -445,8 +557,23 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     if (room.game.phase === 'drawing' && !this.allDecisionsDone(room)) {
       return { error: 'Wait until every player Hits or Stays.' };
     }
-    if (room.potCents <= 0) {
-      return { error: 'Players must bet before the showdown.' };
+
+    const bankerId = room.dealerId;
+    const bankCards = room.game.hands.get(bankerId);
+    if (!bankCards || bankCards.length < 2) {
+      return { error: 'Bank has no valid hand.' };
+    }
+
+    // Require at least one player bet vs bank.
+    let hasPlayerBet = false;
+    for (const [playerId, betCents] of room.bets) {
+      if (playerId !== bankerId && betCents > 0) {
+        hasPlayerBet = true;
+        break;
+      }
+    }
+    if (!hasPlayerBet) {
+      return { error: 'Players must bet against the Bank before showdown.' };
     }
 
     for (const [playerId, decision] of room.game.decisions) {
@@ -456,56 +583,69 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     }
     room.game.phase = 'ready';
 
-    const playerHands = [];
-    for (const [playerId, cards] of room.game.hands) {
-      if (!room.players.has(playerId)) continue;
-      if (cards.length < 2 || cards.length > 3) continue;
-      playerHands.push({
-        playerId,
-        playerName: room.players.get(playerId).name,
-        cards,
-      });
-    }
-
-    if (playerHands.length < 2) {
-      return { error: 'Not enough valid hands for showdown.' };
-    }
-
-    const winners = findShanKoeMeeWinners(playerHands);
-    const winnerIds = winners.map((entry) => entry.playerId);
-    const settlement = this.settleShowdown(room, winnerIds);
-    const previousDealerId = room.dealerId;
+    const settlement = this.settleVersusBank(room, bankCards);
+    const previousBankerId = room.dealerId;
     const rotated = this.advanceDealerRotation(room);
 
-    const publicHands = this.formatPublicHands(room, winnerIds);
+    const playerWinnerIds = settlement.comparisons
+      .filter((c) => c.winner === 'player')
+      .map((c) => c.playerId);
+
+    const publicHands = this.formatPublicHands(
+      room,
+      settlement.comparisons,
+      settlement.bankEval,
+    );
+
+    const bankerName = room.players.get(previousBankerId)?.name || 'Bank';
     room.game.lastShowdown = {
       hands: publicHands,
-      winnerIds,
-      winnerName: winnerIds.map((id) => room.players.get(id).name).join(', '),
+      comparisons: settlement.comparisons.map((c) => ({
+        ...c,
+        bet: fromCents(c.betCents),
+        payout: fromCents(c.payoutCents),
+      })),
+      winnerIds: playerWinnerIds,
+      winnerName:
+        playerWinnerIds.length > 0
+          ? playerWinnerIds.map((id) => room.players.get(id).name).join(', ')
+          : `${bankerName} (Bank)`,
+      bankerId: previousBankerId,
+      bankerName,
+      bankLabel: settlement.bankEval.label,
+      bankPoints: settlement.bankEval.points,
+      playerWins: settlement.playerWins,
+      bankWins: settlement.bankWins,
+      versusBank: true,
     };
 
-    // Clear live table hands so seats don't keep overlapping face-up cards.
     this.resetRoundState(room);
-
-    const winnerNames = winnerIds.map((id) => room.players.get(id).name);
 
     return {
       broadcast: {
         event: 'game:roundResult',
         data: {
           gameType: this.gameType,
-          winnerId: winnerIds[0],
-          winnerIds,
-          winnerName: winnerNames.join(', '),
+          versusBank: true,
+          bankerId: previousBankerId,
+          bankerName,
+          bankLabel: settlement.bankEval.label,
+          bankPoints: settlement.bankEval.points,
+          winnerId: playerWinnerIds[0] || previousBankerId,
+          winnerIds: playerWinnerIds.length ? playerWinnerIds : [previousBankerId],
+          winnerName: room.game.lastShowdown.winnerName,
+          playerWins: settlement.playerWins,
+          bankWins: settlement.bankWins,
           pot: fromCents(settlement.potCents),
-          commission: fromCents(settlement.commissionCents),
-          netWinnings: fromCents(settlement.netCents),
+          commission: fromCents(settlement.totalCommissionCents),
+          bankNet: fromCents(settlement.bankNetCents),
           dealerRotationCount: room.dealerRotationCount,
           totalCommission: fromCents(room.totalCommissionCents),
           dealerRotated: rotated,
-          previousDealerId,
+          previousDealerId: previousBankerId,
           dealerId: room.dealerId,
           hands: publicHands,
+          comparisons: room.game.lastShowdown.comparisons,
         },
       },
     };

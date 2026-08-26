@@ -192,11 +192,37 @@ function findShanKoeMeeWinners(playerHands) {
   return best;
 }
 
+/**
+ * Compare one player hand against the bank.
+ * Returns { result: 'player'|'bank'|'tie', comparison } where comparison is
+ * positive if player wins, negative if bank wins.
+ * Traditional house rule: ties go to the Bank.
+ */
+function comparePlayerVsBank(playerCards, bankCards) {
+  const playerEval = evaluateShanKoeMeeHand(playerCards);
+  const bankEval = evaluateShanKoeMeeHand(bankCards);
+  const comparison = compareShanKoeMeeHands(playerEval, bankEval);
+
+  let result = 'tie';
+  if (comparison > 0) result = 'player';
+  else if (comparison < 0) result = 'bank';
+
+  return {
+    result,
+    comparison,
+    playerEval,
+    bankEval,
+    // Tie pays the bank (house edge).
+    winner: result === 'player' ? 'player' : 'bank',
+  };
+}
+
 module.exports = {
   shanKoeMeePoints,
   evaluateShanKoeMeeHand,
   compareShanKoeMeeHands,
   findShanKoeMeeWinners,
+  comparePlayerVsBank,
   isAutoShan,
   TIEBREAK_RANK,
   SUIT_STRENGTH,

@@ -201,11 +201,21 @@ export function GameTable({
         }));
 
   const showdownHands = room.lastShowdown?.hands || [];
+  const versusBank = Boolean(room.versusBank || room.rules?.versusBank);
+  const iAmBank = Boolean(versusBank && (room.bankerId === socketId || room.dealerId === socketId));
+  const bankerName = room.bankerName || room.players?.find((p) => p.id === room.bankerId || p.id === room.dealerId)?.name;
 
   return (
     <div className="game-table-wrap">
       <div className="game-table" ref={tableRef}>
         <div className="table-surface" />
+
+        {versusBank && bankerName && (
+          <div className="table-bank-banner">
+            Bank: <strong>{bankerName}</strong>
+            {iAmBank ? ' (you)' : ''}
+          </div>
+        )}
 
         <div
           className={`table-deck ${isDragging ? 'dragging' : ''} ${roundPhase === 'waiting' ? 'ready' : ''}`}
@@ -226,7 +236,9 @@ export function GameTable({
               : roundPhase === 'drawing'
                 ? 'Hit or Stay'
                 : roundPhase === 'ready'
-                  ? 'Showdown ready'
+                  ? versusBank
+                    ? 'Bet vs Bank'
+                    : 'Showdown ready'
                   : 'In play'}
           </span>
         </div>
@@ -260,9 +272,12 @@ export function GameTable({
           const playerRecord = room.players?.find((p) => p.id === slot.playerId);
           const isBotSeat = Boolean(playerRecord?.isBot);
           const handInfo = room.playerHands?.find((h) => h.seatIndex === slot.seatIndex);
-          const isWinner =
-            !inPlay &&
-            room.lastShowdown?.winnerIds?.includes(slot.playerId);
+          const isBankSeat = Boolean(
+            playerRecord?.isBank ||
+              playerRecord?.isDealer ||
+              slot.playerId === room.bankerId ||
+              slot.playerId === room.dealerId,
+          );
           const showdownHand = showdownHands.find((h) => h.playerId === slot.playerId);
           const displayCards =
             !inPlay && showdownHand?.cards?.length
@@ -273,29 +288,39 @@ export function GameTable({
             (slot.playerId === socketId && room.myHand?.label) ||
             (showdownHand?.label && !inPlay ? showdownHand.label : null);
           const decision = handInfo?.decision || playerRecord?.decision;
+          const vsResult = showdownHand?.vsBank;
+          const isWinner = !inPlay && (showdownHand?.won || vsResult === 'win');
+          const betVsBank = Number(
+            playerRecord?.betAgainstBank || handInfo?.betAgainstBank || 0,
+          );
 
           return (
             <div
               key={slot.seatIndex}
-              className={`table-seat seat-${visual} ${slot.occupied ? 'occupied' : 'empty'} ${slot.playerId === socketId ? 'self' : ''} ${isWinner ? 'winner' : ''} ${isBotSeat ? 'bot-seat' : ''}`}
+              className={`table-seat seat-${visual} ${slot.occupied ? 'occupied' : 'empty'} ${slot.playerId === socketId ? 'self' : ''} ${isWinner ? 'winner' : ''} ${isBotSeat ? 'bot-seat' : ''} ${isBankSeat ? 'bank-seat' : ''} ${vsResult === 'lose' ? 'lost-to-bank' : ''} ${vsResult === 'win' ? 'won-vs-bank' : ''}`}
               style={{ left: pos.left, top: pos.top }}
             >
               <div className="seat-avatar">
                 {slot.occupied ? slot.playerName?.slice(0, 2).toUpperCase() : '—'}
               </div>
+              {isBankSeat && slot.occupied && <div className="bank-badge">BANK</div>}
               <div className="seat-name">
                 {slot.occupied ? (
                   <>
                     {slot.playerName}
                     {isBotSeat && ' · AI'}
-                    {playerRecord?.isDealer && ' · D'}
                     {slot.playerId === socketId && ' (you)'}
+                    {isBankSeat && ' · Bank'}
                     {isWinner && ' · WIN'}
+                    {vsResult === 'lose' && ' · LOSE'}
                   </>
                 ) : (
                   'Open seat'
                 )}
               </div>
+              {inPlay && !isBankSeat && betVsBank > 0 && (
+                <div className="seat-bet">vs Bank ${betVsBank.toFixed(2)}</div>
+              )}
               {displayCards.length > 0 && (
                 <div className="seat-hand" data-count={displayCards.length}>
                   {displayCards.map((card, i) =>
@@ -311,8 +336,9 @@ export function GameTable({
                   )}
                 </div>
               )}
-              {handLabel && (
-                <div className="seat-hand-label">{handLabel}</div>
+              {handLabel && <div className="seat-hand-label">{handLabel}</div>}
+              {!inPlay && showdownHand?.resultLabel && (
+                <div className="seat-vs-result">{showdownHand.resultLabel}</div>
               )}
               {slot.playerId === socketId && room.myHand && inPlay && (
                 <div className="seat-score">{room.myHand.points} pts</div>
@@ -361,18 +387,31 @@ export function GameTable({
 
         {(roundPhase === 'drawing' || roundPhase === 'ready' || roundPhase === 'dealt') && (
           <>
-            <button type="button" className="ghost" onClick={() => onBet(10)}>
-              Bet $10
+            <button
+              type="button"
+              className="ghost"
+              disabled={iAmBank}
+              onClick={() => onBet(10)}
+              title={iAmBank ? 'Bank does not bet against itself' : 'Bet against the Bank'}
+            >
+              {versusBank ? 'Bet $10 vs Bank' : 'Bet $10'}
             </button>
-            <button type="button" className="ghost" onClick={() => onBet(50)}>
-              Bet $50
+            <button
+              type="button"
+              className="ghost"
+              disabled={iAmBank}
+              onClick={() => onBet(50)}
+              title={iAmBank ? 'Bank does not bet against itself' : 'Bet against the Bank'}
+            >
+              {versusBank ? 'Bet $50 vs Bank' : 'Bet $50'}
             </button>
+            {iAmBank && <span className="muted-inline">You are the Bank — others bet against you</span>}
           </>
         )}
 
         {(roundPhase === 'ready' || (roundPhase === 'dealt' && !allowsHit)) && (
           <button type="button" className="primary" disabled={!isDealer} onClick={onShowdown}>
-            Showdown
+            {versusBank ? 'Settle vs Bank' : 'Showdown'}
           </button>
         )}
 
@@ -390,8 +429,27 @@ export function GameTable({
 
       {showdownHands.length > 0 && roundPhase === 'waiting' && (
         <div className="showdown-banner">
-          <strong>Winner: {room.lastShowdown?.winnerName || showdownHands.find((h) => h.won)?.playerName}</strong>
-          <span className="muted-inline"> — see results below</span>
+          {versusBank || room.lastShowdown?.versusBank ? (
+            <>
+              <strong>
+                Bank {room.lastShowdown?.bankerName || bankerName}
+                {room.lastShowdown?.bankLabel ? ` · ${room.lastShowdown.bankLabel}` : ''}
+              </strong>
+              <span className="muted-inline">
+                {' '}
+                — players beat Bank: {room.lastShowdown?.playerWins ?? 0}, Bank took:{' '}
+                {room.lastShowdown?.bankWins ?? 0}
+              </span>
+            </>
+          ) : (
+            <>
+              <strong>
+                Winner:{' '}
+                {room.lastShowdown?.winnerName || showdownHands.find((h) => h.won)?.playerName}
+              </strong>
+              <span className="muted-inline"> — see results below</span>
+            </>
+          )}
         </div>
       )}
     </div>
