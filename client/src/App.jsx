@@ -116,180 +116,182 @@ function App() {
   const isCardGame = rules.usesShowdown && cardsPerPlayer > 0;
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div>
-          <h1>Game Platform</h1>
-          <p className="subtitle">Choose a game and we’ll seat you at an open table.</p>
-        </div>
-        <div className={`status ${connected ? 'online' : ''}`}>
-          <span className="dot" />
-          {connected ? `Connected to ${SOCKET_URL.replace(/^https?:\/\//, '')}` : 'Connecting…'}
-        </div>
-        <label className="player-field">
-          Display name
-          <input
-            value={playerName}
-            onChange={(e) => setPlayerName(e.target.value)}
-            placeholder="Your name"
-            maxLength={24}
-          />
-        </label>
-      </header>
+    <div className={`app ${currentRoom ? 'app--in-room' : ''}`}>
+      {!currentRoom && (
+        <>
+          <header className="topbar">
+            <div>
+              <h1>Game Platform</h1>
+              <p className="subtitle">Choose a game and we’ll seat you at an open table.</p>
+            </div>
+            <div className={`status ${connected ? 'online' : ''}`}>
+              <span className="dot" />
+              {connected ? `Connected to ${SOCKET_URL.replace(/^https?:\/\//, '')}` : 'Connecting…'}
+            </div>
+            <label className="player-field">
+              Display name
+              <input
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="Your name"
+                maxLength={24}
+              />
+            </label>
+          </header>
 
-      {error && <p className="error">{error}</p>}
+          {error && <p className="error">{error}</p>}
 
-      <h2 className="section-title">Play now</h2>
-      <div className="games">
-        {GAME_TYPES.map((game) => (
-          <article
-            key={game}
-            className={`game-card ${currentRoom?.gameType === game ? 'active' : ''}`}
-            onClick={() => quickJoin(game)}
-          >
-            <div className="emoji">{GAME_META[game].emoji}</div>
-            <h3>{game}</h3>
-            <p>{GAME_META[game].hint}</p>
-            <button
-              type="button"
-              className="create"
-              disabled={!connected || Boolean(currentRoom) || Boolean(matchingGame)}
-              onClick={(e) => {
-                e.stopPropagation();
-                quickJoin(game);
-              }}
-            >
-              {matchingGame === game ? 'Finding table…' : 'Quick Join'}
-            </button>
-          </article>
-        ))}
-      </div>
+          <h2 className="section-title">Play now</h2>
+          <div className="games">
+            {GAME_TYPES.map((game) => (
+              <article
+                key={game}
+                className="game-card"
+                onClick={() => quickJoin(game)}
+              >
+                <div className="emoji">{GAME_META[game].emoji}</div>
+                <h3>{game}</h3>
+                <p>{GAME_META[game].hint}</p>
+                <button
+                  type="button"
+                  className="create"
+                  disabled={!connected || Boolean(matchingGame)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    quickJoin(game);
+                  }}
+                >
+                  {matchingGame === game ? 'Finding table…' : 'Quick Join'}
+                </button>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
 
       {currentRoom && (
-        <section className="panel current-room">
-          <div className="room-head">
-            <div>
-              <h2 className="section-title">You are in {currentRoom.name}</h2>
-              <p className="muted">
-                {currentRoom.gameType} · {currentRoom.occupancy} players ·{' '}
-                {currentRoom.tableSeats || 5} seats
-                {isCardGame && roundPhase === 'dealt' && ' · Round in progress'}
-                {isCardGame && roundPhase === 'drawing' && ' · Hit or Stay'}
-                {isCardGame && roundPhase === 'ready' && ' · Ready for showdown'}
-                {isCardGame && roundPhase === 'waiting' && ' · Waiting for next round'}
-              </p>
+        <section className="room-stage">
+          <header className="room-chrome">
+            <div className="room-chrome-main">
+              <div className="room-chrome-title">
+                <strong>{currentRoom.gameType}</strong>
+                <span className="muted">
+                  {currentRoom.name} · {currentRoom.occupancy}/{currentRoom.tableSeats || 5}
+                  {isCardGame && roundPhase === 'dealt' && ' · In play'}
+                  {isCardGame && roundPhase === 'drawing' && ' · Hit or Stay'}
+                  {isCardGame && roundPhase === 'ready' && ' · Showdown'}
+                  {isCardGame && roundPhase === 'waiting' && ' · Waiting'}
+                </span>
+              </div>
+              <div className={`status compact ${connected ? 'online' : ''}`}>
+                <span className="dot" />
+                {connected ? 'Live' : '…'}
+              </div>
             </div>
-            <button type="button" className="danger" onClick={leaveRoom}>
-              Leave room
+
+            {(rules.usesDealerRotation || rules.usesCommission || rules.usesPot) && (
+              <div className="room-chrome-stats">
+                {rules.usesDealerRotation && (
+                  <div className="stat compact">
+                    <span>{currentRoom.versusBank ? 'Bank' : 'Dealer'}</span>
+                    <strong>
+                      {currentRoom.versusBank
+                        ? currentRoom.bankRoundLabel ||
+                          `R${currentRoom.bankRound || (currentRoom.dealerRotationCount || 0) + 1}/${currentRoom.bankRoundsLimit || currentRoom.dealerRotationLimit || 5}`
+                        : `${currentRoom.dealerRotationCount}/${currentRoom.dealerRotationLimit || 5}`}
+                    </strong>
+                  </div>
+                )}
+                {currentRoom.versusBank && currentRoom.bankerName && (
+                  <div className="stat compact">
+                    <span>Banker</span>
+                    <strong>{currentRoom.bankerName}</strong>
+                  </div>
+                )}
+                {currentRoom.versusBank && (
+                  <div className="stat compact">
+                    <span>Left</span>
+                    <strong>
+                      {currentRoom.bankRoundsRemaining ??
+                        Math.max(
+                          0,
+                          (currentRoom.bankRoundsLimit || currentRoom.dealerRotationLimit || 5) -
+                            (currentRoom.dealerRotationCount || 0),
+                        )}
+                    </strong>
+                  </div>
+                )}
+                {rules.usesPot && (
+                  <div className="stat compact">
+                    <span>{currentRoom.versusBank ? 'Vs Bank' : 'Pot'}</span>
+                    <strong>
+                      $
+                      {Number(
+                        currentRoom.versusBank
+                          ? currentRoom.totalAgainstBank ?? currentRoom.pot
+                          : currentRoom.pot || 0,
+                      ).toFixed(0)}
+                    </strong>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button type="button" className="danger leave-btn" onClick={leaveRoom}>
+              Leave
             </button>
+          </header>
+
+          {error && <p className="error room-error">{error}</p>}
+
+          <div className="room-table-area">
+            {isCardGame && (
+              <GameTable
+                room={currentRoom}
+                socketId={socket.id}
+                isDealer={isDealer}
+                onStartRound={startRound}
+                onBet={placeBet}
+                onShowdown={showdown}
+                onHit={hit}
+                onStay={stay}
+              />
+            )}
+
+            {currentRoom.gameType === 'Ludo' && (
+              <div className="ludo-stage">
+                <div className="table-actions">
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={
+                      currentRoom.ludo?.turnPlayerId !== socket.id || currentRoom.ludo?.winnerId
+                    }
+                    onClick={rollDice}
+                  >
+                    Roll dice
+                  </button>
+                  <span className="muted">
+                    {currentRoom.ludo?.lastRoll
+                      ? `Last roll: ${currentRoom.ludo.lastRoll}`
+                      : 'No dealer rotation in Ludo — take turns rolling.'}
+                  </span>
+                </div>
+                <ul className="player-list">
+                  {currentRoom.players?.map((player) => (
+                    <li key={player.id}>
+                      <span>
+                        {player.name}
+                        {player.isTurn ? ' · Turn' : ''}
+                        {player.id === socket.id ? ' (you)' : ''}
+                        {typeof player.position === 'number' ? ` · space ${player.position}` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
-
-          {(rules.usesDealerRotation || rules.usesCommission || rules.usesPot) && (
-            <div className="stats">
-              {rules.usesDealerRotation && (
-                <div className="stat">
-                  <span>{currentRoom.versusBank ? 'Bank rounds' : 'Dealer rotation'}</span>
-                  <strong>
-                    {currentRoom.versusBank
-                      ? currentRoom.bankRoundLabel ||
-                        `Round ${currentRoom.bankRound || (currentRoom.dealerRotationCount || 0) + 1}/${currentRoom.bankRoundsLimit || currentRoom.dealerRotationLimit || 5}`
-                      : `${currentRoom.dealerRotationCount}/${currentRoom.dealerRotationLimit || 5}`}
-                  </strong>
-                </div>
-              )}
-              {currentRoom.versusBank && (
-                <div className="stat">
-                  <span>Rounds left</span>
-                  <strong>
-                    {currentRoom.bankRoundsRemaining ??
-                      Math.max(
-                        0,
-                        (currentRoom.bankRoundsLimit || currentRoom.dealerRotationLimit || 5) -
-                          (currentRoom.dealerRotationCount || 0),
-                      )}
-                  </strong>
-                </div>
-              )}
-              {currentRoom.versusBank && currentRoom.bankerName && (
-                <div className="stat">
-                  <span>Current Bank</span>
-                  <strong>{currentRoom.bankerName}</strong>
-                </div>
-              )}
-              {rules.usesCommission && (
-                <div className="stat">
-                  <span>Total commission</span>
-                  <strong>${Number(currentRoom.totalCommission || 0).toFixed(2)}</strong>
-                </div>
-              )}
-              {rules.usesPot && (
-                <div className="stat">
-                  <span>{currentRoom.versusBank ? 'Total vs Bank' : 'Pot'}</span>
-                  <strong>
-                    $
-                    {Number(
-                      currentRoom.versusBank
-                        ? currentRoom.totalAgainstBank ?? currentRoom.pot
-                        : currentRoom.pot || 0,
-                    ).toFixed(2)}
-                  </strong>
-                </div>
-              )}
-            </div>
-          )}
-
-          {isCardGame && (
-            <GameTable
-              room={currentRoom}
-              socketId={socket.id}
-              isDealer={isDealer}
-              onStartRound={startRound}
-              onBet={placeBet}
-              onShowdown={showdown}
-              onHit={hit}
-              onStay={stay}
-            />
-          )}
-
-          {currentRoom.gameType === 'Ludo' && (
-            <div className="table-actions">
-              <button
-                type="button"
-                className="primary"
-                disabled={currentRoom.ludo?.turnPlayerId !== socket.id || currentRoom.ludo?.winnerId}
-                onClick={rollDice}
-              >
-                Roll dice
-              </button>
-              <span className="muted">
-                {currentRoom.ludo?.lastRoll
-                  ? `Last roll: ${currentRoom.ludo.lastRoll}`
-                  : 'No dealer rotation in Ludo — take turns rolling.'}
-              </span>
-            </div>
-          )}
-
-          {!isCardGame && (
-            <ul className="player-list">
-              {currentRoom.players?.map((player) => (
-                <li key={player.id}>
-                  <span>
-                    {player.name}
-                    {player.isDealer ? ' · Dealer' : ''}
-                    {player.isTurn ? ' · Turn' : ''}
-                    {player.id === socket.id ? ' (you)' : ''}
-                    {typeof player.position === 'number' && currentRoom.gameType === 'Ludo'
-                      ? ` · space ${player.position}`
-                      : ''}
-                  </span>
-                  <span>
-                    {currentRoom.gameType !== 'Ludo' &&
-                      `$${Number(player.balance || 0).toFixed(2)}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
       )}
     </div>

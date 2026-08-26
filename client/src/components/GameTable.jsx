@@ -341,7 +341,7 @@ export function GameTable({
           const decision = handInfo?.decision || playerRecord?.decision;
           const vsResult = showdownHand?.vsBank;
           const isWinner = atShowdown && (showdownHand?.won || vsResult === 'win');
-          const isLoser = atShowdown && (vsResult === 'lose' || (versusBank && !isBankSeat && !isWinner && vsResult !== 'push'));
+          const isLoser = atShowdown && vsResult === 'lose';
           const betVsBank = Number(
             playerRecord?.betAgainstBank || handInfo?.betAgainstBank || 0,
           );
