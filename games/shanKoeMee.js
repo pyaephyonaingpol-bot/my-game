@@ -22,8 +22,11 @@ const INITIAL_CARDS = 2;
 const MAX_CARDS = 3;
 
 /**
- * Traditional Shan Koe Mee flow:
- * waiting → drawing (2 cards dealt; Hit/Stay) → ready → waiting (after showdown)
+ * Shan Koe Mee state machine:
+ *   waiting  → startRound deals exactly 2 cards
+ *   drawing  → each player Hit (3rd card) or Stay; AutoShan (8/9) auto-stays
+ *   ready    → all decisions done; dealer can showdown (after bets)
+ *   waiting  → after showdown (hands cleared; results in lastShowdown)
  */
 class ShanKoeMeeEngine extends CardBankerEngine {
   constructor() {
@@ -37,15 +40,19 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     this.findWinners = findShanKoeMeeWinners;
   }
 
-  initRoom(room) {
-    super.initRoom(room);
-    room.seatSlots = createEmptySeatSlots();
+  resetRoundState(room) {
     room.game.phase = 'waiting';
     room.game.hands = new Map();
     room.game.deck = [];
     room.game.decisions = new Map();
-    room.game.lastShowdown = null;
     room.game.revealed = false;
+  }
+
+  initRoom(room) {
+    super.initRoom(room);
+    room.seatSlots = createEmptySeatSlots();
+    room.game.lastShowdown = null;
+    this.resetRoundState(room);
   }
 
   onPlayerJoin(room, playerId) {
@@ -55,33 +62,40 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
   onPlayerLeave(room, playerId) {
     freeSeat(room, playerId);
-    if (room.game.hands) room.game.hands.delete(playerId);
-    if (room.game.decisions) room.game.decisions.delete(playerId);
+    room.game.hands?.delete(playerId);
+    room.game.decisions?.delete(playerId);
+    if (room.game.phase === 'drawing') {
+      this.maybeAdvanceToReady(room);
+    }
     super.onPlayerLeave(room, playerId);
   }
 
   publicPlayer(player, room) {
     const decision = room.game.decisions?.get(player.id) || null;
+    const cards = room.game.hands?.get(player.id) || [];
     return {
       ...super.publicPlayer(player, room),
       seatIndex: seatIndexForPlayer(room, player.id),
       decision,
+      cardCount: cards.length,
       needsDecision:
         room.game.phase === 'drawing' &&
-        (decision === 'pending' || decision == null) &&
-        !isAutoShan(room.game.hands?.get(player.id) || []),
+        decision === 'pending' &&
+        !isAutoShan(cards),
     };
   }
 
   extraPublicState(room) {
+    const inPlay = room.game.phase === 'drawing' || room.game.phase === 'ready';
     const playerHands = [];
+
     for (const playerId of room.seatOrder) {
       if (!room.players.has(playerId)) continue;
       const cards = room.game.hands.get(playerId);
       const player = room.players.get(playerId);
       const decision = room.game.decisions.get(playerId) || null;
 
-      if (!cards) {
+      if (!cards || !inPlay) {
         playerHands.push({
           playerId,
           playerName: player.name,
@@ -89,7 +103,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           cardCount: 0,
           cards: null,
           label: null,
-          decision,
+          points: null,
+          decision: inPlay ? decision : null,
           autoShan: false,
         });
         continue;
@@ -97,7 +112,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
       const revealed = room.game.revealed;
       const autoShan = isAutoShan(cards);
-      const label = revealed ? evaluateShanKoeMeeHand(cards).label : null;
+      const evaluation = revealed ? evaluateShanKoeMeeHand(cards) : null;
 
       playerHands.push({
         playerId,
@@ -105,7 +120,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         seatIndex: seatIndexForPlayer(room, playerId),
         cardCount: cards.length,
         cards: revealed ? cards.map(formatCard) : null,
-        label,
+        label: evaluation?.label || null,
+        points: evaluation?.points ?? null,
         decision,
         autoShan,
       });
@@ -132,14 +148,14 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
   getPrivateState(room, playerId) {
     const cards = room.game.hands.get(playerId);
-    if (!cards || room.game.phase === 'waiting') {
+    const phase = room.game.phase;
+    if (!cards || phase === 'waiting') {
       return { myHand: null, myDecision: null, canHit: false, canStay: false };
     }
 
     const evaluation = evaluateShanKoeMeeHand(cards);
     const decision = room.game.decisions.get(playerId) || null;
-    const canAct =
-      room.game.phase === 'drawing' && decision === 'pending' && !evaluation.autoShan;
+    const canAct = phase === 'drawing' && decision === 'pending' && !evaluation.autoShan;
 
     return {
       myHand: {
@@ -151,7 +167,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         multiplier: evaluation.multiplier,
       },
       myDecision: decision,
-      canHit: canAct && cards.length < MAX_CARDS,
+      canHit: canAct && cards.length === INITIAL_CARDS,
       canStay: canAct,
     };
   }
@@ -164,12 +180,11 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
     for (const { playerId } of seats) {
       const cards = [deck.pop(), deck.pop()];
-      hands.set(playerId, cards);
-      if (isAutoShan(cards)) {
-        decisions.set(playerId, 'autoshan');
-      } else {
-        decisions.set(playerId, 'pending');
+      if (cards.length !== INITIAL_CARDS) {
+        throw new Error('Failed to deal 2 cards.');
       }
+      hands.set(playerId, cards);
+      decisions.set(playerId, isAutoShan(cards) ? 'autoshan' : 'pending');
     }
 
     room.game.deck = deck;
@@ -178,12 +193,12 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     return hands;
   }
 
-  buildDealDeliveries(room, upToCardIndex = INITIAL_CARDS - 1) {
+  buildDealDeliveries(room) {
     const deliveries = [];
     let delayMs = 0;
     const seats = seatedPlayers(room);
 
-    for (let cardIndex = 0; cardIndex <= upToCardIndex; cardIndex += 1) {
+    for (let cardIndex = 0; cardIndex < INITIAL_CARDS; cardIndex += 1) {
       for (const { playerId, seatIndex } of seats) {
         const cards = room.game.hands.get(playerId);
         if (!cards?.[cardIndex]) continue;
@@ -202,7 +217,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
   }
 
   allDecisionsDone(room) {
+    if (room.game.decisions.size === 0) return false;
     for (const playerId of room.players.keys()) {
+      if (!room.game.hands.has(playerId)) continue;
       const decision = room.game.decisions.get(playerId);
       if (!decision || decision === 'pending') return false;
     }
@@ -233,11 +250,18 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     room.game.lastShowdown = null;
     room.game.revealed = false;
 
+    // Verify every seated player has exactly 2 cards.
+    for (const { playerId } of seatedPlayers(room)) {
+      const cards = room.game.hands.get(playerId);
+      if (!cards || cards.length !== INITIAL_CARDS) {
+        this.resetRoundState(room);
+        return { error: 'Deal failed — each player must receive exactly 2 cards.' };
+      }
+    }
+
     if (this.allDecisionsDone(room)) {
       room.game.phase = 'ready';
     }
-
-    const deliveries = this.buildDealDeliveries(room, INITIAL_CARDS - 1);
 
     return {
       broadcast: {
@@ -255,8 +279,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           data: {
             gameType: this.gameType,
             cardsPerPlayer: INITIAL_CARDS,
-            deliveries,
+            deliveries: this.buildDealDeliveries(room),
             phase: room.game.phase,
+            append: false,
           },
         },
       ],
@@ -274,11 +299,11 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
     const cards = room.game.hands.get(playerId);
     if (!cards) return { error: 'No hand to draw for.' };
-    if (cards.length >= MAX_CARDS) {
-      return { error: 'You already have 3 cards.' };
+    if (cards.length !== INITIAL_CARDS) {
+      return { error: 'You can only draw a 3rd card from a 2-card hand.' };
     }
     if (isAutoShan(cards)) {
-      return { error: 'AutoShan — you cannot draw a third card.' };
+      return { error: 'AutoShan (8/9) — you cannot draw a third card.' };
     }
     if (!room.game.deck.length) {
       return { error: 'Deck is empty.' };
@@ -299,6 +324,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           playerId,
           seatIndex,
           cardCount: cards.length,
+          points: evaluation.points,
+          label: evaluation.label,
           phase: room.game.phase,
           becameReady,
         },
@@ -322,8 +349,6 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           },
         },
       ],
-      // Private ack payload merged by applyEngineResult via room state
-      _hitLabel: evaluation.label,
     };
   }
 
@@ -337,10 +362,14 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     }
 
     const cards = room.game.hands.get(playerId);
-    if (!cards) return { error: 'No hand to stay with.' };
+    if (!cards || cards.length < INITIAL_CARDS) {
+      return { error: 'No hand to stay with.' };
+    }
 
-    room.game.decisions.set(playerId, isAutoShan(cards) ? 'autoshan' : 'stay');
+    const autoShan = isAutoShan(cards);
+    room.game.decisions.set(playerId, autoShan ? 'autoshan' : 'stay');
     const becameReady = this.maybeAdvanceToReady(room);
+    const evaluation = evaluateShanKoeMeeHand(cards);
 
     return {
       broadcast: {
@@ -350,7 +379,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           playerId,
           seatIndex: seatIndexForPlayer(room, playerId),
           cardCount: cards.length,
-          points: shanKoeMeePoints(cards),
+          points: evaluation.points,
+          label: evaluation.label,
           phase: room.game.phase,
           becameReady,
         },
@@ -370,6 +400,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       publicHands.push({
         playerId,
         playerName: player.name,
+        seatIndex: seatIndexForPlayer(room, playerId),
         cards: cards.map(formatCard),
         label: evaluation.label,
         points: evaluation.points,
@@ -386,7 +417,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     const potCents = room.potCents;
     const commissionCents = Math.round(potCents * COMMISSION_RATE);
     const netCents = potCents - commissionCents;
-    const share = Math.floor(netCents / winnerIds.length);
+    const share = Math.floor(netCents / Math.max(1, winnerIds.length));
     const remainder = netCents - share * winnerIds.length;
 
     winnerIds.forEach((playerId, index) => {
@@ -418,7 +449,6 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       return { error: 'Players must bet before the showdown.' };
     }
 
-    // Auto-stay any leftover pending (safety).
     for (const [playerId, decision] of room.game.decisions) {
       if (decision === 'pending') {
         room.game.decisions.set(playerId, 'stay');
@@ -429,11 +459,16 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     const playerHands = [];
     for (const [playerId, cards] of room.game.hands) {
       if (!room.players.has(playerId)) continue;
+      if (cards.length < 2 || cards.length > 3) continue;
       playerHands.push({
         playerId,
         playerName: room.players.get(playerId).name,
         cards,
       });
+    }
+
+    if (playerHands.length < 2) {
+      return { error: 'Not enough valid hands for showdown.' };
     }
 
     const winners = findShanKoeMeeWinners(playerHands);
@@ -443,11 +478,14 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     const rotated = this.advanceDealerRotation(room);
 
     const publicHands = this.formatPublicHands(room, winnerIds);
-    room.game.lastShowdown = { hands: publicHands, winnerIds };
-    room.game.revealed = true;
-    room.game.phase = 'waiting';
-    room.game.deck = [];
-    room.game.decisions = new Map();
+    room.game.lastShowdown = {
+      hands: publicHands,
+      winnerIds,
+      winnerName: winnerIds.map((id) => room.players.get(id).name).join(', '),
+    };
+
+    // Clear live table hands so seats don't keep overlapping face-up cards.
+    this.resetRoundState(room);
 
     const winnerNames = winnerIds.map((id) => room.players.get(id).name);
 

@@ -4,7 +4,7 @@ import { CardBack, CardFace } from './Card';
 import './GameTable.css';
 
 const TABLE_SEAT_COUNT = 5;
-const DEAL_FLY_MS = 380;
+const DEAL_FLY_MS = 360;
 
 const VISUAL_SEAT_STYLES = [
   { left: '50%', top: '86%' },
@@ -26,8 +26,7 @@ function seatStyleFor(seatIndex, mySeatIndex) {
 
 function limitCards(cards, max) {
   if (!Array.isArray(cards)) return [];
-  const cap = max > 0 ? max : 5;
-  return cards.slice(0, cap);
+  return cards.slice(0, max > 0 ? max : 5);
 }
 
 export function GameTable({
@@ -51,20 +50,21 @@ export function GameTable({
 
   const roundPhase = room.roundPhase || 'waiting';
   const allowsHit = Boolean(room.rules?.allowsHit || room.allowsHit);
-  const maxCards = room.rules?.maxCardsPerPlayer || room.maxCards || (allowsHit ? 3 : room.rules?.cardsPerPlayer || 5);
-  const initialCards = room.rules?.cardsPerPlayer || room.initialCards || (allowsHit ? 2 : maxCards);
+  const maxCards =
+    room.rules?.maxCardsPerPlayer || room.maxCards || (allowsHit ? 3 : room.rules?.cardsPerPlayer || 5);
   const myPlayer = room.players?.find((p) => p.id === socketId);
   const mySeatIndex = myPlayer?.seatIndex;
-  const revealed = Boolean(room.revealed) || Boolean(room.lastShowdown?.winnerIds?.length);
+  const revealed = Boolean(room.revealed);
   const canHit = Boolean(room.canHit);
   const canStay = Boolean(room.canStay);
+  const inPlay = roundPhase === 'drawing' || roundPhase === 'ready' || roundPhase === 'dealt';
 
   const clearDealTimers = useCallback(() => {
     dealTimers.current.forEach((id) => clearTimeout(id));
     dealTimers.current = [];
   }, []);
 
-  const playDeliveries = useCallback(
+  const playDeliveriesClean = useCallback(
     (deliveries, { append = false } = {}) => {
       if (!deliveries?.length) return;
 
@@ -77,7 +77,7 @@ export function GameTable({
       const seq = (dealSeq.current += 1);
 
       deliveries.forEach((delivery) => {
-        const flyId = `${seq}-${delivery.playerId}-${delivery.cardIndex}-${delivery.delayMs}`;
+        const flyId = `${seq}-${delivery.playerId}-${delivery.cardIndex}`;
         const startTimer = setTimeout(() => {
           setFlyingCards((prev) => [
             ...prev,
@@ -94,15 +94,14 @@ export function GameTable({
             setFlyingCards((prev) => prev.filter((c) => c.id !== flyId));
             setSeatCards((prev) => {
               const key = delivery.seatIndex;
-              const existing = prev[key] || [];
-              if (existing.length >= maxCards) return prev;
-              // Avoid duplicating the same card index slot
-              if (existing[delivery.cardIndex]) {
-                const next = [...existing];
+              const next = [...(prev[key] || [])];
+              if (next.length > delivery.cardIndex) {
                 next[delivery.cardIndex] = delivery.card;
-                return { ...prev, [key]: next };
+              } else {
+                while (next.length < delivery.cardIndex) next.push('back');
+                next.push(delivery.card);
               }
-              return { ...prev, [key]: [...existing, delivery.card] };
+              return { ...prev, [key]: next.slice(0, maxCards) };
             });
           }, DEAL_FLY_MS);
           dealTimers.current.push(endTimer);
@@ -116,31 +115,30 @@ export function GameTable({
 
   useEffect(() => {
     const onCardsDealt = (payload) =>
-      playDeliveries(payload.deliveries, { append: Boolean(payload.append) });
+      playDeliveriesClean(payload.deliveries, { append: Boolean(payload.append) });
     socket.on('game:cardsDealt', onCardsDealt);
     return () => {
       socket.off('game:cardsDealt', onCardsDealt);
       clearDealTimers();
     };
-  }, [playDeliveries, clearDealTimers]);
+  }, [playDeliveriesClean, clearDealTimers]);
 
   useEffect(() => {
-    if (roundPhase === 'waiting' && !room.myHand) {
+    if (roundPhase === 'waiting') {
       clearDealTimers();
       setSeatCards({});
       setFlyingCards([]);
       setDeckOffset({ x: 0, y: 0 });
     }
-  }, [roundPhase, room.myHand, clearDealTimers]);
+  }, [roundPhase, clearDealTimers]);
 
-  // Keep seat cards in sync with private hand after hit
   useEffect(() => {
-    if (mySeatIndex == null || !room.myHand?.cards?.length) return;
+    if (mySeatIndex == null || !room.myHand?.cards?.length || !inPlay) return;
     setSeatCards((prev) => ({
       ...prev,
-      [mySeatIndex]: room.myHand.cards,
+      [mySeatIndex]: room.myHand.cards.slice(0, maxCards),
     }));
-  }, [mySeatIndex, room.myHand?.cards]);
+  }, [mySeatIndex, room.myHand?.cards, inPlay, maxCards]);
 
   const onDeckPointerDown = (e) => {
     if (roundPhase !== 'waiting') return;
@@ -156,11 +154,9 @@ export function GameTable({
 
   const onDeckPointerMove = (e) => {
     if (!isDragging) return;
-    const dx = e.clientX - dragStart.current.x;
-    const dy = e.clientY - dragStart.current.y;
     setDeckOffset({
-      x: Math.max(-40, Math.min(40, dragStart.current.ox + dx)),
-      y: Math.max(-28, Math.min(28, dragStart.current.oy + dy)),
+      x: Math.max(-40, Math.min(40, dragStart.current.ox + (e.clientX - dragStart.current.x))),
+      y: Math.max(-28, Math.min(28, dragStart.current.oy + (e.clientY - dragStart.current.y))),
     });
   };
 
@@ -170,6 +166,8 @@ export function GameTable({
   };
 
   const getSeatCards = (seatIndex, playerId) => {
+    if (!inPlay) return [];
+
     const animated = seatCards[seatIndex];
     if (animated?.length) return limitCards(animated, maxCards);
 
@@ -181,16 +179,12 @@ export function GameTable({
     }
 
     const count = Math.min(handInfo?.cardCount || 0, maxCards);
-    if (count > 0 && roundPhase !== 'waiting') {
-      return Array(count).fill('back');
-    }
-
+    if (count > 0) return Array(count).fill('back');
     return [];
   };
 
   const showFace = (playerId, cards) => {
-    if (!cards.length) return false;
-    if (cards[0] === 'back') return false;
+    if (!cards.length || cards[0] === 'back') return false;
     if (playerId === socketId) return true;
     if (revealed) return true;
     return false;
@@ -206,16 +200,7 @@ export function GameTable({
           occupied: false,
         }));
 
-  const dealLabel = allowsHit ? 'Deal 2 cards' : `Deal ${initialCards} cards to seats`;
-
-  const phaseHint =
-    roundPhase === 'drawing'
-      ? 'Hit or Stay'
-      : roundPhase === 'ready'
-        ? 'Ready for showdown'
-        : roundPhase === 'dealt'
-          ? 'Round in progress'
-          : 'Waiting for next round';
+  const showdownHands = room.lastShowdown?.hands || [];
 
   return (
     <div className="game-table-wrap">
@@ -236,7 +221,13 @@ export function GameTable({
           <CardBack className="deck-card deck-card-2" />
           <CardBack className="deck-card deck-card-3" />
           <span className="deck-label">
-            {roundPhase === 'waiting' ? 'Drag deck · Deal' : phaseHint}
+            {roundPhase === 'waiting'
+              ? 'Deal 2 cards'
+              : roundPhase === 'drawing'
+                ? 'Hit or Stay'
+                : roundPhase === 'ready'
+                  ? 'Showdown ready'
+                  : 'In play'}
           </span>
         </div>
 
@@ -266,14 +257,21 @@ export function GameTable({
           const pos = VISUAL_SEAT_STYLES[visual];
           const cards = getSeatCards(slot.seatIndex, slot.playerId);
           const faceUp = showFace(slot.playerId, cards);
-          const isWinner =
-            revealed && room.lastShowdown?.winnerIds?.includes(slot.playerId);
           const playerRecord = room.players?.find((p) => p.id === slot.playerId);
           const isBotSeat = Boolean(playerRecord?.isBot);
           const handInfo = room.playerHands?.find((h) => h.seatIndex === slot.seatIndex);
+          const isWinner =
+            !inPlay &&
+            room.lastShowdown?.winnerIds?.includes(slot.playerId);
+          const showdownHand = showdownHands.find((h) => h.playerId === slot.playerId);
+          const displayCards =
+            !inPlay && showdownHand?.cards?.length
+              ? limitCards(showdownHand.cards, maxCards)
+              : cards;
+          const displayFaceUp = !inPlay && showdownHand ? true : faceUp;
           const handLabel =
             (slot.playerId === socketId && room.myHand?.label) ||
-            (revealed ? handInfo?.label : null);
+            (showdownHand?.label && !inPlay ? showdownHand.label : null);
           const decision = handInfo?.decision || playerRecord?.decision;
 
           return (
@@ -292,15 +290,16 @@ export function GameTable({
                     {isBotSeat && ' · AI'}
                     {playerRecord?.isDealer && ' · D'}
                     {slot.playerId === socketId && ' (you)'}
+                    {isWinner && ' · WIN'}
                   </>
                 ) : (
                   'Open seat'
                 )}
               </div>
-              {cards.length > 0 && (
-                <div className="seat-hand" data-count={cards.length}>
-                  {cards.map((card, i) =>
-                    faceUp && card !== 'back' ? (
+              {displayCards.length > 0 && (
+                <div className="seat-hand" data-count={displayCards.length}>
+                  {displayCards.map((card, i) =>
+                    displayFaceUp && card !== 'back' ? (
                       <CardFace
                         key={`${slot.seatIndex}-${i}-${card}`}
                         card={card}
@@ -312,10 +311,13 @@ export function GameTable({
                   )}
                 </div>
               )}
-              {handLabel && (faceUp || slot.playerId === socketId) && (
+              {handLabel && (
                 <div className="seat-hand-label">{handLabel}</div>
               )}
-              {decision && decision !== 'pending' && roundPhase !== 'waiting' && !revealed && (
+              {slot.playerId === socketId && room.myHand && inPlay && (
+                <div className="seat-score">{room.myHand.points} pts</div>
+              )}
+              {decision && decision !== 'pending' && inPlay && (
                 <div className="seat-decision">
                   {decision === 'hit' ? 'Hit' : decision === 'autoshan' ? 'AutoShan' : 'Stay'}
                 </div>
@@ -333,28 +335,31 @@ export function GameTable({
       <div className="table-controls">
         {roundPhase === 'waiting' && (
           <button type="button" className="primary" disabled={!isDealer} onClick={onStartRound}>
-            {dealLabel}
+            Deal 2 cards
           </button>
         )}
 
         {allowsHit && roundPhase === 'drawing' && (
-          <>
+          <div className="action-row">
             <button type="button" className="primary" disabled={!canHit} onClick={onHit}>
-              Draw Card
+              Draw 3rd Card (Hit)
             </button>
             <button type="button" className="ghost" disabled={!canStay} onClick={onStay}>
-              Stay
+              Stand (Stay)
             </button>
             {room.myHand?.autoShan && (
-              <span className="hand-label-inline">AutoShan (8/9) — standing</span>
+              <span className="hand-label-inline">AutoShan {room.myHand.points} — standing</span>
             )}
-            {!canHit && !canStay && !room.myHand?.autoShan && room.myDecision && (
+            {room.myHand && !room.myHand.autoShan && (canHit || canStay) && (
+              <span className="hand-label-inline">Your score: {room.myHand.points}</span>
+            )}
+            {!canHit && !canStay && room.myDecision && room.myDecision !== 'pending' && (
               <span className="muted-inline">You chose: {room.myDecision}</span>
             )}
-          </>
+          </div>
         )}
 
-        {(roundPhase === 'dealt' || roundPhase === 'drawing' || roundPhase === 'ready') && (
+        {(roundPhase === 'drawing' || roundPhase === 'ready' || roundPhase === 'dealt') && (
           <>
             <button type="button" className="ghost" onClick={() => onBet(10)}>
               Bet $10
@@ -375,13 +380,20 @@ export function GameTable({
           <span className="muted-inline">Waiting on {room.pendingDecisions} player(s)…</span>
         )}
 
-        {room.myHand?.label && roundPhase !== 'waiting' && (
+        {room.myHand?.label && inPlay && (
           <span className="hand-label-inline">
-            Your hand: {room.myHand.label}
+            {room.myHand.label}
             {room.myHand.multiplier > 1 ? ` · ×${room.myHand.multiplier}` : ''}
           </span>
         )}
       </div>
+
+      {showdownHands.length > 0 && roundPhase === 'waiting' && (
+        <div className="showdown-banner">
+          <strong>Winner: {room.lastShowdown?.winnerName || showdownHands.find((h) => h.won)?.playerName}</strong>
+          <span className="muted-inline"> — see results below</span>
+        </div>
+      )}
     </div>
   );
 }
