@@ -1,9 +1,9 @@
 import { parseCard, suitClass } from './cardUtils';
 
-export function CardFace({ card, className = '' }) {
+export function CardFace({ card, className = '', style }) {
   const { rank, suit } = parseCard(card);
   return (
-    <span className={`card-face ${suitClass(card)} ${className}`}>
+    <span className={`card-face ${suitClass(card)} ${className}`} style={style}>
       <span className="card-rank">{rank}</span>
       <span className="card-suit">{suit}</span>
     </span>
