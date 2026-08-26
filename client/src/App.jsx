@@ -203,9 +203,25 @@ function App() {
             <div className="stats">
               {rules.usesDealerRotation && (
                 <div className="stat">
-                  <span>{currentRoom.versusBank ? 'Bank rotation' : 'Dealer rotation'}</span>
+                  <span>{currentRoom.versusBank ? 'Bank rounds' : 'Dealer rotation'}</span>
                   <strong>
-                    {currentRoom.dealerRotationCount}/{currentRoom.dealerRotationLimit || 5}
+                    {currentRoom.versusBank
+                      ? currentRoom.bankRoundLabel ||
+                        `Round ${currentRoom.bankRound || (currentRoom.dealerRotationCount || 0) + 1}/${currentRoom.bankRoundsLimit || currentRoom.dealerRotationLimit || 5}`
+                      : `${currentRoom.dealerRotationCount}/${currentRoom.dealerRotationLimit || 5}`}
+                  </strong>
+                </div>
+              )}
+              {currentRoom.versusBank && (
+                <div className="stat">
+                  <span>Rounds left</span>
+                  <strong>
+                    {currentRoom.bankRoundsRemaining ??
+                      Math.max(
+                        0,
+                        (currentRoom.bankRoundsLimit || currentRoom.dealerRotationLimit || 5) -
+                          (currentRoom.dealerRotationCount || 0),
+                      )}
                   </strong>
                 </div>
               )}

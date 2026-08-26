@@ -27,7 +27,8 @@ const MAX_CARDS = 3;
  *   waiting  → Bank deals exactly 2 cards
  *   drawing  → Hit/Stay (AutoShan 8/9 auto-stays)
  *   ready    → players bet vs Bank; Bank settles showdown
- *   waiting  → after player-vs-bank payouts; Bank rotates every N rounds
+ *   waiting  → after player-vs-bank payouts; Bank rotates every 5 rounds
+ *              (၅ ခါ ၁ bank ပြောင်း) clockwise by seat — room/balances kept
  *
  * Each non-bank player is compared individually against the Bank hand.
  * Ties go to the Bank (traditional house edge).
@@ -585,7 +586,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
     const settlement = this.settleVersusBank(room, bankCards);
     const previousBankerId = room.dealerId;
+    const bankRoundsCompletedBefore = room.dealerRotationCount;
     const rotated = this.advanceDealerRotation(room);
+    const rotation = this.bankRotationPublicState(room);
 
     const playerWinnerIds = settlement.comparisons
       .filter((c) => c.winner === 'player')
@@ -598,6 +601,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     );
 
     const bankerName = room.players.get(previousBankerId)?.name || 'Bank';
+    const nextBanker = room.dealerId ? room.players.get(room.dealerId) : null;
     room.game.lastShowdown = {
       hands: publicHands,
       comparisons: settlement.comparisons.map((c) => ({
@@ -617,6 +621,14 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       playerWins: settlement.playerWins,
       bankWins: settlement.bankWins,
       versusBank: true,
+      dealerRotated: rotated,
+      bankRoundsCompletedBefore: bankRoundsCompletedBefore + 1,
+      bankRoundsLimit: rotation.bankRoundsLimit,
+      bankRoundLabel: rotated
+        ? `Bank changed after Round ${rotation.bankRoundsLimit}/${rotation.bankRoundsLimit}`
+        : rotation.bankRoundLabel,
+      nextBankerId: room.dealerId,
+      nextBankerName: nextBanker?.name || null,
     };
 
     this.resetRoundState(room);
@@ -639,11 +651,13 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           pot: fromCents(settlement.potCents),
           commission: fromCents(settlement.totalCommissionCents),
           bankNet: fromCents(settlement.bankNetCents),
-          dealerRotationCount: room.dealerRotationCount,
+          ...rotation,
           totalCommission: fromCents(room.totalCommissionCents),
           dealerRotated: rotated,
           previousDealerId: previousBankerId,
           dealerId: room.dealerId,
+          nextBankerId: room.dealerId,
+          nextBankerName: nextBanker?.name || null,
           hands: publicHands,
           comparisons: room.game.lastShowdown.comparisons,
         },
