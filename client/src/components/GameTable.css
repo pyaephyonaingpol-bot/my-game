@@ -1,20 +1,25 @@
 .game-table-wrap {
-  margin: 16px 0;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 0;
 }
 
 .game-table {
   position: relative;
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-  aspect-ratio: 5 / 3;
-  min-height: 320px;
-  border-radius: 50% / 42%;
-  background: radial-gradient(circle at 50% 42%, #1f5a3d 0%, #123528 52%, #0a1f18 100%);
-  border: 6px solid #2d4a3e;
-  box-shadow:
-    inset 0 0 60px rgba(0, 0, 0, 0.45),
-    0 12px 32px rgba(0, 0, 0, 0.35);
+  height: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  aspect-ratio: unset;
+  border-radius: 0;
+  border-width: 0;
+  background: radial-gradient(ellipse at 50% 45%, #1f5a3d 0%, #123528 48%, #0a1f18 78%, #071410 100%);
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.4);
   overflow: hidden;
 }
 
@@ -24,18 +29,20 @@
 
 .table-surface {
   position: absolute;
-  inset: 14%;
+  inset: 8% 10%;
   border-radius: 50% / 42%;
-  border: 2px solid rgba(255, 255, 255, 0.06);
+  border: 2px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.25);
   pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, rgba(34, 90, 60, 0.35) 0%, transparent 70%);
 }
 
 .table-deck {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: 42px;
-  height: 56px;
+  width: clamp(36px, 4.2vmin, 56px);
+  height: clamp(48px, 5.6vmin, 74px);
   z-index: 20;
   cursor: grab;
   touch-action: none;
@@ -56,8 +63,9 @@
   position: absolute;
   left: 0;
   top: 0;
-  min-width: 42px !important;
-  height: 56px !important;
+  min-width: clamp(36px, 4.2vmin, 56px) !important;
+  width: clamp(36px, 4.2vmin, 56px);
+  height: clamp(48px, 5.6vmin, 74px) !important;
   transition: transform 0.2s ease;
 }
 
@@ -94,10 +102,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  width: 120px;
-  margin-left: -60px;
-  margin-top: -52px;
+  gap: clamp(2px, 0.4vmin, 5px);
+  width: clamp(96px, 14vmin, 168px);
+  margin-left: calc(clamp(96px, 14vmin, 168px) / -2);
+  margin-top: calc(clamp(40px, 6vmin, 64px) / -1);
   text-align: center;
   pointer-events: none;
 }
@@ -149,17 +157,17 @@
 .table-bank-banner {
   position: absolute;
   left: 50%;
-  top: 6%;
+  top: max(4%, 12px);
   transform: translateX(-50%);
   z-index: 15;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 999px;
   background: rgba(180, 83, 9, 0.85);
   color: #fff7ed;
-  font-size: 0.72rem;
+  font-size: clamp(0.65rem, 1.4vmin, 0.8rem);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -396,15 +404,15 @@
 }
 
 .seat-avatar {
-  width: 36px;
-  height: 36px;
+  width: clamp(32px, 4.2vmin, 44px);
+  height: clamp(32px, 4.2vmin, 44px);
   border-radius: 50%;
   background: #151b31;
   border: 2px solid #4a5568;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.7rem;
+  font-size: clamp(0.62rem, 1.4vmin, 0.78rem);
   font-weight: 700;
   color: #e2e8f0;
   flex-shrink: 0;
@@ -412,9 +420,9 @@
 }
 
 .seat-name {
-  font-size: 0.68rem;
+  font-size: clamp(0.58rem, 1.35vmin, 0.78rem);
   color: rgba(255, 255, 255, 0.88);
-  max-width: 110px;
+  max-width: 100%;
   line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
@@ -422,7 +430,7 @@
 }
 
 .seat-balance {
-  font-size: 0.65rem;
+  font-size: clamp(0.58rem, 1.3vmin, 0.72rem);
   color: #86efac;
   font-variant-numeric: tabular-nums;
 }
@@ -432,20 +440,20 @@
   flex-direction: row;
   justify-content: center;
   align-items: flex-end;
-  gap: 4px;
+  gap: clamp(2px, 0.5vmin, 6px);
   margin-top: 2px;
-  min-height: 44px;
+  min-height: clamp(38px, 5.5vmin, 58px);
 }
 
 .seat-hand .seat-card,
 .seat-hand .card-face {
   position: relative;
   flex: 0 0 auto;
-  min-width: 28px !important;
-  width: 28px;
-  height: 38px !important;
+  min-width: clamp(26px, 3.6vmin, 42px) !important;
+  width: clamp(26px, 3.6vmin, 42px);
+  height: clamp(36px, 5vmin, 56px) !important;
   padding: 2px 3px !important;
-  font-size: 0.65rem;
+  font-size: clamp(0.58rem, 1.3vmin, 0.75rem);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
@@ -510,19 +518,19 @@
   left: 50%;
   top: 46%;
   z-index: 30;
-  width: 28px;
-  height: 38px;
-  margin-left: -14px;
-  margin-top: -19px;
+  width: clamp(26px, 3.6vmin, 42px);
+  height: clamp(36px, 5vmin, 56px);
+  margin-left: calc(clamp(26px, 3.6vmin, 42px) / -2);
+  margin-top: calc(clamp(36px, 5vmin, 56px) / -2);
   animation: card-fly-to-seat 380ms ease-in-out forwards;
   pointer-events: none;
 }
 
 .flying-card .fly-card,
 .flying-card .card-face {
-  min-width: 28px !important;
-  width: 28px;
-  height: 38px !important;
+  min-width: clamp(26px, 3.6vmin, 42px) !important;
+  width: clamp(26px, 3.6vmin, 42px);
+  height: clamp(36px, 5vmin, 56px) !important;
   padding: 2px 3px !important;
 }
 
@@ -546,12 +554,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin: 0;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   justify-content: center;
+  background: rgba(8, 12, 24, 0.92);
+  border-top: 1px solid rgba(42, 51, 88, 0.85);
+  z-index: 40;
 }
 
 .hand-label-inline {
-  font-size: 0.85rem;
+  font-size: clamp(0.75rem, 1.6vmin, 0.9rem);
   color: #86efac;
   font-weight: 600;
 }
@@ -603,41 +615,20 @@
   border-radius: 3px;
 }
 
+.table-seat.showdown-seat {
+  z-index: 22;
+  width: clamp(108px, 16vmin, 180px);
+  margin-left: calc(clamp(108px, 16vmin, 180px) / -2);
+}
+
+.table-seat.showdown-seat .seat-hand .seat-card,
+.table-seat.showdown-seat .seat-hand .card-face {
+  min-width: clamp(30px, 4vmin, 46px) !important;
+  width: clamp(30px, 4vmin, 46px);
+  height: clamp(40px, 5.5vmin, 60px) !important;
+}
+
 @media (max-width: 640px) {
-  .game-table {
-    min-height: 260px;
-    aspect-ratio: 4 / 3;
-  }
-
-  .table-seat {
-    width: 96px;
-    margin-left: -48px;
-  }
-
-  .table-seat.showdown-seat {
-    width: 108px;
-    margin-left: -54px;
-  }
-
-  .seat-name {
-    max-width: 90px;
-    font-size: 0.6rem;
-  }
-
-  .seat-hand .seat-card,
-  .seat-hand .card-face {
-    min-width: 24px !important;
-    width: 24px;
-    height: 34px !important;
-  }
-
-  .table-seat.showdown-seat .seat-hand .seat-card,
-  .table-seat.showdown-seat .seat-hand .card-face {
-    min-width: 26px !important;
-    width: 26px;
-    height: 36px !important;
-  }
-
   .table-showdown-summary {
     padding: 6px 10px;
   }
@@ -645,5 +636,16 @@
   .table-showdown-summary .summary-detail {
     max-width: 140px;
     font-size: 0.65rem;
+  }
+
+  .table-controls {
+    gap: 6px;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .table-controls .primary,
+  .table-controls .ghost {
+    padding: 8px 10px;
+    font-size: 0.85rem;
   }
 }
