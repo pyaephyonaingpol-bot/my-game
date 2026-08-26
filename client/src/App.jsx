@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socket, SOCKET_URL } from './socket';
 import { GameTable } from './components/GameTable';
-import { CardFace } from './components/Card';
 import './App.css';
 
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
@@ -12,20 +11,6 @@ const GAME_META = {
   Poker: { emoji: '♠', hint: '5-card poker · 5 seats' },
   Ludo: { emoji: '🎲', hint: 'Race to home with 2–4 players' },
 };
-
-function HandDisplay({ cards, label, compact = false }) {
-  if (!cards?.length) return null;
-  return (
-    <div className={`hand-display ${compact ? 'compact' : ''}`}>
-      <div className="card-row">
-        {cards.map((card) => (
-          <CardFace key={card} card={card} />
-        ))}
-      </div>
-      {label && <span className="hand-label">{label}</span>}
-    </div>
-  );
-}
 
 function App() {
   const [connected, setConnected] = useState(socket.connected);
@@ -281,43 +266,6 @@ function App() {
                   ? `Last roll: ${currentRoom.ludo.lastRoll}`
                   : 'No dealer rotation in Ludo — take turns rolling.'}
               </span>
-            </div>
-          )}
-
-          {currentRoom.lastShowdown?.hands?.length > 0 && (
-            <div className="showdown-results">
-              <h3 className="hand-title">
-                {currentRoom.lastShowdown.versusBank ? 'Last vs Bank results' : 'Last showdown'}
-              </h3>
-              {currentRoom.lastShowdown.versusBank && (
-                <p className="muted">
-                  Bank {currentRoom.lastShowdown.bankerName}
-                  {currentRoom.lastShowdown.bankLabel
-                    ? ` · ${currentRoom.lastShowdown.bankLabel} (${currentRoom.lastShowdown.bankPoints})`
-                    : ''}
-                  {' · '}
-                  players won {currentRoom.lastShowdown.playerWins ?? 0}, Bank took{' '}
-                  {currentRoom.lastShowdown.bankWins ?? 0}
-                </p>
-              )}
-              <ul className="player-list showdown-list">
-                {currentRoom.lastShowdown.hands.map((hand) => (
-                  <li
-                    key={hand.playerId}
-                    className={hand.won ? 'winner-row' : hand.isBank ? 'bank-row' : ''}
-                  >
-                    <div className="player-hand-row">
-                      <span className="player-name">
-                        {hand.playerName}
-                        {hand.isBank ? ' · BANK' : ''}
-                        {hand.resultLabel && !hand.isBank ? ` · ${hand.resultLabel}` : ''}
-                        {hand.won && !hand.resultLabel ? ' · Winner' : ''}
-                      </span>
-                      <HandDisplay cards={hand.cards} label={hand.label} compact />
-                    </div>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 
