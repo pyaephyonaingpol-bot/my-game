@@ -7,7 +7,7 @@ import './App.css';
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
 
 const GAME_META = {
-  'Shan Koe Mee': { emoji: '🀄', hint: 'Deal 2 · Hit or Stay · score to 9' },
+  'Shan Koe Mee': { emoji: '🀄', hint: 'Player vs Bank · Deal 2 · Hit/Stay' },
   'Koe Mee': { emoji: '🎴', hint: '3-card showdown — 9 is highest' },
   Poker: { emoji: '♠', hint: '5-card poker · 5 seats' },
   Ludo: { emoji: '🎲', hint: 'Race to home with 2–4 players' },
@@ -203,10 +203,16 @@ function App() {
             <div className="stats">
               {rules.usesDealerRotation && (
                 <div className="stat">
-                  <span>Dealer rotation</span>
+                  <span>{currentRoom.versusBank ? 'Bank rotation' : 'Dealer rotation'}</span>
                   <strong>
                     {currentRoom.dealerRotationCount}/{currentRoom.dealerRotationLimit || 5}
                   </strong>
+                </div>
+              )}
+              {currentRoom.versusBank && currentRoom.bankerName && (
+                <div className="stat">
+                  <span>Current Bank</span>
+                  <strong>{currentRoom.bankerName}</strong>
                 </div>
               )}
               {rules.usesCommission && (
@@ -217,8 +223,15 @@ function App() {
               )}
               {rules.usesPot && (
                 <div className="stat">
-                  <span>Pot</span>
-                  <strong>${Number(currentRoom.pot || 0).toFixed(2)}</strong>
+                  <span>{currentRoom.versusBank ? 'Total vs Bank' : 'Pot'}</span>
+                  <strong>
+                    $
+                    {Number(
+                      currentRoom.versusBank
+                        ? currentRoom.totalAgainstBank ?? currentRoom.pot
+                        : currentRoom.pot || 0,
+                    ).toFixed(2)}
+                  </strong>
                 </div>
               )}
             </div>
@@ -257,14 +270,32 @@ function App() {
 
           {currentRoom.lastShowdown?.hands?.length > 0 && (
             <div className="showdown-results">
-              <h3 className="hand-title">Last showdown</h3>
+              <h3 className="hand-title">
+                {currentRoom.lastShowdown.versusBank ? 'Last vs Bank results' : 'Last showdown'}
+              </h3>
+              {currentRoom.lastShowdown.versusBank && (
+                <p className="muted">
+                  Bank {currentRoom.lastShowdown.bankerName}
+                  {currentRoom.lastShowdown.bankLabel
+                    ? ` · ${currentRoom.lastShowdown.bankLabel} (${currentRoom.lastShowdown.bankPoints})`
+                    : ''}
+                  {' · '}
+                  players won {currentRoom.lastShowdown.playerWins ?? 0}, Bank took{' '}
+                  {currentRoom.lastShowdown.bankWins ?? 0}
+                </p>
+              )}
               <ul className="player-list showdown-list">
                 {currentRoom.lastShowdown.hands.map((hand) => (
-                  <li key={hand.playerId} className={hand.won ? 'winner-row' : ''}>
+                  <li
+                    key={hand.playerId}
+                    className={hand.won ? 'winner-row' : hand.isBank ? 'bank-row' : ''}
+                  >
                     <div className="player-hand-row">
                       <span className="player-name">
                         {hand.playerName}
-                        {hand.won ? ' · Winner' : ''}
+                        {hand.isBank ? ' · BANK' : ''}
+                        {hand.resultLabel && !hand.isBank ? ` · ${hand.resultLabel}` : ''}
+                        {hand.won && !hand.resultLabel ? ' · Winner' : ''}
                       </span>
                       <HandDisplay cards={hand.cards} label={hand.label} compact />
                     </div>

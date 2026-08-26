@@ -386,6 +386,12 @@
   padding: 4px 8px;
 }
 
+.showdown-list .bank-row {
+  background: rgba(180, 83, 9, 0.12);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
 .player-name {
   font-weight: 600;
 }

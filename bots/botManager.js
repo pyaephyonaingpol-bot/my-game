@@ -144,9 +144,12 @@ function scheduleBotActions(room, applyEngineResult) {
 
   if (phase === 'dealt' || phase === 'ready') {
     let delay = 600;
+    const versusBank = Boolean(rules.versusBank) || room.gameType === 'Shan Koe Mee';
 
     for (const [playerId, player] of room.players) {
       if (!isBot(playerId)) continue;
+      // Bank does not wager against itself.
+      if (versusBank && playerId === room.dealerId) continue;
       const betCents = room.bets.get(playerId) || 0;
       if (betCents > 0) continue;
       if (player.balanceCents < 1000) continue;
@@ -165,12 +168,11 @@ function scheduleBotActions(room, applyEngineResult) {
         const currentPhase = room.game?.phase;
         if (currentPhase !== 'dealt' && currentPhase !== 'ready') return;
         if (!isBot(room.dealerId)) return;
-        if (room.potCents <= 0) return;
 
-        const allBet = [...room.players.keys()].every(
-          (id) => (room.bets.get(id) || 0) > 0,
+        const hasPlayerBet = [...room.bets.entries()].some(
+          ([id, cents]) => id !== room.dealerId && cents > 0,
         );
-        if (!allBet) return;
+        if (!hasPlayerBet && room.potCents <= 0) return;
 
         dispatchBotAction(room, room.dealerId, 'showdown', {}, applyEngineResult);
       },
