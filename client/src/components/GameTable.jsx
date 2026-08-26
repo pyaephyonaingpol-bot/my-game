@@ -204,6 +204,13 @@ export function GameTable({
   const versusBank = Boolean(room.versusBank || room.rules?.versusBank);
   const iAmBank = Boolean(versusBank && (room.bankerId === socketId || room.dealerId === socketId));
   const bankerName = room.bankerName || room.players?.find((p) => p.id === room.bankerId || p.id === room.dealerId)?.name;
+  const bankRoundsLimit = room.bankRoundsLimit || room.dealerRotationLimit || 5;
+  const bankRound =
+    room.bankRound ||
+    Math.min((room.dealerRotationCount || 0) + 1, bankRoundsLimit);
+  const bankRoundsRemaining =
+    room.bankRoundsRemaining ?? Math.max(0, bankRoundsLimit - (room.dealerRotationCount || 0));
+  const bankRoundLabel = room.bankRoundLabel || `Round ${bankRound}/${bankRoundsLimit}`;
 
   return (
     <div className="game-table-wrap">
@@ -212,8 +219,14 @@ export function GameTable({
 
         {versusBank && bankerName && (
           <div className="table-bank-banner">
-            Bank: <strong>{bankerName}</strong>
-            {iAmBank ? ' (you)' : ''}
+            <span>
+              Bank: <strong>{bankerName}</strong>
+              {iAmBank ? ' (you)' : ''}
+            </span>
+            <span className="bank-round-chip" title={`${bankRoundsRemaining} round(s) left before Bank changes`}>
+              {bankRoundLabel}
+              <span className="bank-round-left"> · {bankRoundsRemaining} left</span>
+            </span>
           </div>
         )}
 
@@ -303,7 +316,12 @@ export function GameTable({
               <div className="seat-avatar">
                 {slot.occupied ? slot.playerName?.slice(0, 2).toUpperCase() : '—'}
               </div>
-              {isBankSeat && slot.occupied && <div className="bank-badge">BANK</div>}
+              {isBankSeat && slot.occupied && (
+                <div className="bank-badge" title={bankRoundLabel}>
+                  BANK
+                  <span className="bank-badge-round">{bankRound}/{bankRoundsLimit}</span>
+                </div>
+              )}
               <div className="seat-name">
                 {slot.occupied ? (
                   <>
@@ -439,6 +457,11 @@ export function GameTable({
                 {' '}
                 — players beat Bank: {room.lastShowdown?.playerWins ?? 0}, Bank took:{' '}
                 {room.lastShowdown?.bankWins ?? 0}
+                {room.lastShowdown?.dealerRotated
+                  ? ` · Bank → ${room.lastShowdown?.nextBankerName || 'next seat'} (every ${room.lastShowdown?.bankRoundsLimit || 5})`
+                  : room.lastShowdown?.bankRoundLabel
+                    ? ` · ${room.lastShowdown.bankRoundLabel}`
+                    : ''}
               </span>
             </>
           ) : (
