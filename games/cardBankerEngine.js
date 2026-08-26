@@ -87,7 +87,9 @@ class CardBankerEngine extends GameEngine {
   onPlayerLeave(room, playerId) {
     this.refundBet(room, playerId);
     if (room.dealerId === playerId) {
-      // New Bank starts a fresh 5-round tenure; keep balances / room intact.
+      // Clear first so ensureDealer picks the next clockwise/lowest seat
+      // even while this player is still being removed from the room map.
+      room.dealerId = null;
       this.ensureDealer(room);
       room.dealerRotationCount = 0;
     }
