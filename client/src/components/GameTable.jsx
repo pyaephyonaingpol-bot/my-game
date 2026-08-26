@@ -206,9 +206,7 @@ export function GameTable({
           occupied: false,
         }));
 
-  const dealLabel = allowsHit
-    ? `Deal ${initialCards} cards`
-    : `Deal ${initialCards} cards to seats`;
+  const dealLabel = allowsHit ? 'Deal 2 cards' : `Deal ${initialCards} cards to seats`;
 
   const phaseHint =
     roundPhase === 'drawing'
