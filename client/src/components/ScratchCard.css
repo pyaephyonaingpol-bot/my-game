@@ -1,0 +1,104 @@
+.scratch-card {
+  position: relative;
+  width: min(42vw, 168px);
+  height: min(60vw, 236px);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  user-select: none;
+  touch-action: none;
+  flex: 0 0 auto;
+  transition: transform 220ms ease, box-shadow 220ms ease, opacity 220ms ease;
+  opacity: 0.72;
+  transform: scale(0.92);
+}
+
+.scratch-card.is-active {
+  opacity: 1;
+  transform: scale(1);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 0 0 2px rgba(167, 139, 250, 0.45);
+}
+
+.scratch-card.is-cleared {
+  cursor: default;
+}
+
+.scratch-card.red {
+  color: #dc2626;
+}
+
+.scratch-card.black {
+  color: #1e293b;
+}
+
+.scratch-face {
+  position: absolute;
+  inset: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.scratch-corner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  width: fit-content;
+}
+
+.scratch-corner.bottom-right {
+  align-self: flex-end;
+  transform: rotate(180deg);
+}
+
+.scratch-rank {
+  font-size: clamp(1.15rem, 4.5vw, 1.55rem);
+  font-weight: 800;
+}
+
+.scratch-suit {
+  font-size: clamp(1.05rem, 4vw, 1.4rem);
+}
+
+.scratch-pip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(2.4rem, 10vw, 3.6rem);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.scratch-foil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  cursor: crosshair;
+  border-radius: 14px;
+  touch-action: none;
+}
+
+@media (max-width: 640px) {
+  .scratch-card {
+    width: min(46vw, 150px);
+    height: min(66vw, 214px);
+  }
+}
+
+@media (min-width: 900px) {
+  .scratch-card {
+    width: 180px;
+    height: 252px;
+  }
+}
