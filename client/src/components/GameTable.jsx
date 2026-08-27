@@ -6,12 +6,13 @@ import './GameTable.css';
 const TABLE_SEAT_COUNT = 5;
 const DEAL_FLY_MS = 360;
 
+/* Even 5-seat oval (angular step ~72° around the felt). */
 const VISUAL_SEAT_STYLES = [
-  { left: '50%', top: '86%' },
-  { left: '12%', top: '58%' },
-  { left: '18%', top: '18%' },
-  { left: '50%', top: '8%' },
-  { left: '82%', top: '58%' },
+  { left: '50%', top: '88%' },
+  { left: '10%', top: '62%' },
+  { left: '25%', top: '17%' },
+  { left: '75%', top: '17%' },
+  { left: '90%', top: '62%' },
 ];
 
 function visualSeatIndex(seatIndex, mySeatIndex) {
@@ -218,73 +219,67 @@ export function GameTable({
       <div className={`game-table ${showdownActive ? 'revealing' : ''}`} ref={tableRef}>
         <div className="table-surface" />
 
-        {versusBank && bankerName && !showdownActive && (
-          <div className="table-bank-banner">
-            <span>
-              Bank: <strong>{bankerName}</strong>
-              {iAmBank ? ' (you)' : ''}
-            </span>
-            <span className="bank-round-chip" title={`${bankRoundsRemaining} round(s) left before Bank changes`}>
-              {bankRoundLabel}
-              <span className="bank-round-left"> · {bankRoundsRemaining} left</span>
-            </span>
-          </div>
-        )}
+        <div className="table-top-status">
+          {versusBank && bankerName && !showdownActive && (
+            <div className="table-bank-banner">
+              <span>
+                Bank: <strong>{bankerName}</strong>
+                {iAmBank ? ' (you)' : ''}
+              </span>
+              <span
+                className="bank-round-chip"
+                title={`${bankRoundsRemaining} round(s) left before Bank changes`}
+              >
+                {bankRoundLabel}
+                <span className="bank-round-left"> · {bankRoundsRemaining} left</span>
+              </span>
+            </div>
+          )}
 
-        {showdownActive && (
-          <div className="table-showdown-summary">
-            {versusBank || room.lastShowdown?.versusBank ? (
-              <>
-                <span className="summary-title">Showdown</span>
-                <span className="summary-detail">
-                  Bank {room.lastShowdown?.bankerName || bankerName}
-                  {room.lastShowdown?.bankLabel ? ` · ${room.lastShowdown.bankLabel}` : ''}
-                </span>
-                {room.lastShowdown?.dealerRotated ? (
+          {showdownActive && (
+            <div className="table-showdown-summary">
+              {versusBank || room.lastShowdown?.versusBank ? (
+                <>
+                  <span className="summary-title">Showdown</span>
                   <span className="summary-detail">
-                    Bank → {room.lastShowdown?.nextBankerName || 'next'}
+                    Bank {room.lastShowdown?.bankerName || bankerName}
+                    {room.lastShowdown?.bankLabel ? ` · ${room.lastShowdown.bankLabel}` : ''}
                   </span>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <span className="summary-title">Showdown</span>
-                <span className="summary-detail">
-                  Winner:{' '}
-                  {room.lastShowdown?.winnerName || showdownHands.find((h) => h.won)?.playerName}
-                </span>
-              </>
-            )}
+                  {room.lastShowdown?.dealerRotated ? (
+                    <span className="summary-detail">
+                      Bank → {room.lastShowdown?.nextBankerName || 'next'}
+                    </span>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <span className="summary-title">Showdown</span>
+                  <span className="summary-detail">
+                    Winner:{' '}
+                    {room.lastShowdown?.winnerName || showdownHands.find((h) => h.won)?.playerName}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        {roundPhase === 'waiting' && !showdownActive && (
+          <div
+            className={`table-deck ready ${isDragging ? 'dragging' : ''}`}
+            style={{
+              transform: `translate(calc(-50% + ${deckOffset.x}px), calc(-50% + ${deckOffset.y}px))`,
+            }}
+            onPointerDown={onDeckPointerDown}
+            onPointerMove={onDeckPointerMove}
+            onPointerUp={onDeckPointerUp}
+            onPointerCancel={onDeckPointerUp}
+          >
+            <CardBack className="deck-card deck-card-1" />
+            <CardBack className="deck-card deck-card-2" />
+            <CardBack className="deck-card deck-card-3" />
           </div>
         )}
-
-        <div
-          className={`table-deck ${isDragging ? 'dragging' : ''} ${roundPhase === 'waiting' ? 'ready' : ''} ${showdownActive ? 'dimmed' : ''}`}
-          style={{
-            transform: `translate(calc(-50% + ${deckOffset.x}px), calc(-50% + ${deckOffset.y}px))`,
-          }}
-          onPointerDown={onDeckPointerDown}
-          onPointerMove={onDeckPointerMove}
-          onPointerUp={onDeckPointerUp}
-          onPointerCancel={onDeckPointerUp}
-        >
-          <CardBack className="deck-card deck-card-1" />
-          <CardBack className="deck-card deck-card-2" />
-          <CardBack className="deck-card deck-card-3" />
-          <span className="deck-label">
-            {showdownActive
-              ? 'Results on seats'
-              : roundPhase === 'waiting'
-                ? 'Deal 2 cards'
-                : roundPhase === 'drawing'
-                  ? 'Hit or Stay'
-                  : roundPhase === 'ready'
-                    ? versusBank
-                      ? 'Bet vs Bank'
-                      : 'Showdown ready'
-                    : 'In play'}
-          </span>
-        </div>
 
         {flyingCards.map((fly) => {
           const style = seatStyleFor(fly.seatIndex, mySeatIndex);
@@ -373,40 +368,6 @@ export function GameTable({
                 .join(' ')}
               style={{ left: pos.left, top: pos.top }}
             >
-              <div className="seat-avatar">
-                {slot.occupied ? slot.playerName?.slice(0, 2).toUpperCase() : '—'}
-              </div>
-
-              {atShowdown && isWinner && <div className="seat-outcome-badge win">WIN</div>}
-              {atShowdown && isLoser && <div className="seat-outcome-badge lose">LOSE</div>}
-              {atShowdown && isBankSeat && !isWinner && (
-                <div className="seat-outcome-badge bank">BANK</div>
-              )}
-              {!atShowdown && isBankSeat && slot.occupied && (
-                <div className="bank-badge" title={bankRoundLabel}>
-                  BANK
-                  <span className="bank-badge-round">
-                    {bankRound}/{bankRoundsLimit}
-                  </span>
-                </div>
-              )}
-
-              <div className="seat-name">
-                {slot.occupied ? (
-                  <>
-                    {slot.playerName}
-                    {isBotSeat && ' · AI'}
-                    {slot.playerId === socketId && ' (you)'}
-                  </>
-                ) : (
-                  'Open seat'
-                )}
-              </div>
-
-              {inPlay && !isBankSeat && betVsBank > 0 && (
-                <div className="seat-bet">vs Bank ${betVsBank.toFixed(2)}</div>
-              )}
-
               {displayCards.length > 0 && (
                 <div
                   className={`seat-hand ${atShowdown ? 'revealed' : ''}`}
@@ -427,36 +388,72 @@ export function GameTable({
                 </div>
               )}
 
-              {atShowdown && (handPoints != null || handLabel) && (
-                <div className="seat-showdown-meta">
-                  {handPoints != null && (
-                    <span className="seat-score">{handPoints} pts</span>
+              <div className="seat-info">
+                <div className="seat-avatar">
+                  {slot.occupied ? slot.playerName?.slice(0, 2).toUpperCase() : '—'}
+                </div>
+
+                {atShowdown && isWinner && <div className="seat-outcome-badge win">WIN</div>}
+                {atShowdown && isLoser && <div className="seat-outcome-badge lose">LOSE</div>}
+                {atShowdown && isBankSeat && !isWinner && (
+                  <div className="seat-outcome-badge bank">BANK</div>
+                )}
+                {!atShowdown && isBankSeat && slot.occupied && (
+                  <div className="bank-badge" title={bankRoundLabel}>
+                    BANK
+                    <span className="bank-badge-round">
+                      {bankRound}/{bankRoundsLimit}
+                    </span>
+                  </div>
+                )}
+
+                <div className="seat-name">
+                  {slot.occupied ? (
+                    <>
+                      {slot.playerName}
+                      {isBotSeat && ' · AI'}
+                      {slot.playerId === socketId && ' (you)'}
+                    </>
+                  ) : (
+                    'Open seat'
                   )}
-                  {handLabel && <span className="seat-hand-label">{handLabel}</span>}
                 </div>
-              )}
 
-              {!atShowdown && handLabel && <div className="seat-hand-label">{handLabel}</div>}
+                {inPlay && !isBankSeat && betVsBank > 0 && (
+                  <div className="seat-bet">vs Bank ${betVsBank.toFixed(2)}</div>
+                )}
 
-              {atShowdown && payoutText && (
-                <div className={`seat-vs-result ${isWinner ? 'win' : 'lose'}`}>{payoutText}</div>
-              )}
+                {atShowdown && (handPoints != null || handLabel) && (
+                  <div className="seat-showdown-meta">
+                    {handPoints != null && (
+                      <span className="seat-score">{handPoints} pts</span>
+                    )}
+                    {handLabel && <span className="seat-hand-label">{handLabel}</span>}
+                  </div>
+                )}
 
-              {!atShowdown && slot.playerId === socketId && room.myHand && inPlay && (
-                <div className="seat-score">{room.myHand.points} pts</div>
-              )}
+                {!atShowdown && handLabel && <div className="seat-hand-label">{handLabel}</div>}
 
-              {decision && decision !== 'pending' && inPlay && (
-                <div className="seat-decision">
-                  {decision === 'hit' ? 'Hit' : decision === 'autoshan' ? 'AutoShan' : 'Stay'}
-                </div>
-              )}
+                {atShowdown && payoutText && (
+                  <div className={`seat-vs-result ${isWinner ? 'win' : 'lose'}`}>{payoutText}</div>
+                )}
 
-              {slot.occupied && !atShowdown && (
-                <div className="seat-balance">
-                  ${Number(playerRecord?.balance || 0).toFixed(2)}
-                </div>
-              )}
+                {!atShowdown && slot.playerId === socketId && room.myHand && inPlay && (
+                  <div className="seat-score">{room.myHand.points} pts</div>
+                )}
+
+                {decision && decision !== 'pending' && inPlay && (
+                  <div className="seat-decision">
+                    {decision === 'hit' ? 'Hit' : decision === 'autoshan' ? 'AutoShan' : 'Stay'}
+                  </div>
+                )}
+
+                {slot.occupied && !atShowdown && (
+                  <div className="seat-balance">
+                    ${Number(playerRecord?.balance || 0).toFixed(2)}
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}
