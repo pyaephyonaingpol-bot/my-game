@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseCard, suitClass } from './cardUtils';
 import './ScratchCard.css';
 
-const REVEAL_THRESHOLD = 0.52;
+const REVEAL_THRESHOLD = 0.4;
 
 /**
  * Large scratch-off card: rub with finger/mouse to erase a foil cover
@@ -131,7 +131,7 @@ export function ScratchCard({
       const x = clientX - rect.left;
       const y = clientY - rect.top;
       const ctx = canvas.getContext('2d');
-      const radius = Math.max(14, Math.min(rect.width, rect.height) * 0.11);
+      const radius = Math.max(18, Math.min(rect.width, rect.height) * 0.14);
 
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
