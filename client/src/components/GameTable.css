@@ -121,7 +121,7 @@
   }
 }
 
-/* Center deck — waiting only; felt center stays clear once cards are out */
+/* Center deck — waiting only; overlapping stack, not a vertical column */
 .table-deck {
   position: absolute;
   left: 50%;
@@ -141,16 +141,18 @@
 }
 
 .table-deck.ready:hover .deck-card-1 {
-  transform: translateY(-3px) rotate(-2deg);
+  transform: translate(0, -3px) rotate(-2deg);
 }
 
 .deck-card {
-  position: absolute;
+  position: absolute !important;
   left: 0;
   top: 0;
+  display: block !important;
   min-width: clamp(32px, 3.6vmin, 44px) !important;
   width: clamp(32px, 3.6vmin, 44px);
   height: clamp(44px, 5vmin, 60px) !important;
+  margin: 0 !important;
   transition: transform 0.2s ease;
 }
 
@@ -160,12 +162,12 @@
 }
 
 .deck-card-2 {
-  transform: translate(2px, 2px) rotate(1deg);
+  transform: translate(3px, 2px) rotate(1deg);
   z-index: 2;
 }
 
 .deck-card-3 {
-  transform: translate(4px, 4px) rotate(2deg);
+  transform: translate(6px, 4px) rotate(3deg);
   z-index: 1;
 }
 
@@ -271,22 +273,21 @@
 }
 
 .bank-badge {
-  position: absolute;
-  top: -6px;
-  right: -4px;
+  position: static;
   z-index: 12;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
-  gap: 1px;
-  padding: 2px 6px;
-  border-radius: 4px;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
   background: #b45309;
   color: #fff7ed;
   font-size: 0.55rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   line-height: 1.15;
+  white-space: nowrap;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
@@ -296,6 +297,22 @@
   letter-spacing: 0;
   opacity: 0.95;
   font-variant-numeric: tabular-nums;
+}
+
+.seat-outcome-badge {
+  position: static;
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  animation: badge-pop 360ms ease-out;
 }
 
 .seat-bet {
@@ -337,21 +354,6 @@
     opacity: 1;
     transform: translateY(0) scale(1);
   }
-}
-
-.seat-outcome-badge {
-  position: absolute;
-  top: -8px;
-  right: -4px;
-  z-index: 14;
-  padding: 2px 7px;
-  border-radius: 4px;
-  font-size: 0.55rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  line-height: 1.2;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  animation: badge-pop 360ms ease-out;
 }
 
 .seat-outcome-badge.win {
@@ -653,11 +655,11 @@
 
 @media (max-width: 640px) {
   .table-surface {
-    inset: 12% 6%;
+    inset: 14% 10%;
   }
 
   .table-top-status {
-    max-width: 96%;
+    max-width: 94%;
     top: max(1.5%, 6px);
   }
 
@@ -677,31 +679,51 @@
     font-size: 0.62rem;
   }
 
+  /* Keep side seats on-screen with breathing room */
   .table-seat.seat-0 {
-    width: clamp(100px, 42vw, 160px);
+    left: 50% !important;
+    top: 90% !important;
+    width: clamp(110px, 52vw, 180px);
   }
 
-  .table-seat.seat-1,
-  .table-seat.seat-4 {
-    max-width: 48vw;
-    gap: 4px;
+  .table-seat.seat-1 {
+    left: 18% !important;
+    top: 58% !important;
+    max-width: 44vw;
   }
 
-  .table-seat.seat-2,
+  .table-seat.seat-2 {
+    left: 28% !important;
+    top: 20% !important;
+    width: clamp(90px, 36vw, 130px);
+  }
+
   .table-seat.seat-3 {
-    width: clamp(84px, 36vw, 130px);
+    left: 72% !important;
+    top: 20% !important;
+    width: clamp(90px, 36vw, 130px);
+  }
+
+  .table-seat.seat-4 {
+    left: 82% !important;
+    top: 58% !important;
+    max-width: 44vw;
   }
 
   .seat-info {
-    min-width: 64px;
-    max-width: 96px;
+    min-width: 58px;
+    max-width: 92px;
   }
 
   .seat-hand .seat-card,
-  .seat-hand .card-face {
-    min-width: clamp(22px, 7vw, 34px) !important;
-    width: clamp(22px, 7vw, 34px);
-    height: clamp(30px, 9.5vw, 46px) !important;
+  .seat-hand .card-face,
+  .seat-hand[data-count='4'] .seat-card,
+  .seat-hand[data-count='4'] .card-face,
+  .seat-hand[data-count='5'] .seat-card,
+  .seat-hand[data-count='5'] .card-face {
+    min-width: clamp(18px, 5.5vw, 30px) !important;
+    width: clamp(18px, 5.5vw, 30px);
+    height: clamp(26px, 8vw, 42px) !important;
   }
 
   .table-controls {

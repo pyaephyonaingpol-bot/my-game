@@ -6,13 +6,13 @@ import './GameTable.css';
 const TABLE_SEAT_COUNT = 5;
 const DEAL_FLY_MS = 360;
 
-/* Even 5-seat oval: self at bottom, then CCW around the felt. */
+/* Even 5-seat oval (angular step ~72° around the felt). */
 const VISUAL_SEAT_STYLES = [
   { left: '50%', top: '88%' },
-  { left: '8%', top: '58%' },
-  { left: '26%', top: '14%' },
-  { left: '74%', top: '14%' },
-  { left: '92%', top: '58%' },
+  { left: '10%', top: '62%' },
+  { left: '25%', top: '17%' },
+  { left: '75%', top: '17%' },
+  { left: '90%', top: '62%' },
 ];
 
 function visualSeatIndex(seatIndex, mySeatIndex) {
