@@ -8,11 +8,11 @@ const DEAL_FLY_MS = 360;
 
 /* Even 5-seat oval: self at bottom, then CCW around the felt. */
 const VISUAL_SEAT_STYLES = [
-  { left: '50%', top: '86%' },
-  { left: '9%', top: '52%' },
-  { left: '24%', top: '16%' },
-  { left: '76%', top: '16%' },
-  { left: '91%', top: '52%' },
+  { left: '50%', top: '88%' },
+  { left: '8%', top: '58%' },
+  { left: '26%', top: '14%' },
+  { left: '74%', top: '14%' },
+  { left: '92%', top: '58%' },
 ];
 
 function visualSeatIndex(seatIndex, mySeatIndex) {
@@ -264,9 +264,9 @@ export function GameTable({
           )}
         </div>
 
-        {!showdownActive && (
+        {roundPhase === 'waiting' && !showdownActive && (
           <div
-            className={`table-deck ${isDragging ? 'dragging' : ''} ${roundPhase === 'waiting' ? 'ready' : ''}`}
+            className={`table-deck ready ${isDragging ? 'dragging' : ''}`}
             style={{
               transform: `translate(calc(-50% + ${deckOffset.x}px), calc(-50% + ${deckOffset.y}px))`,
             }}
@@ -278,7 +278,6 @@ export function GameTable({
             <CardBack className="deck-card deck-card-1" />
             <CardBack className="deck-card deck-card-2" />
             <CardBack className="deck-card deck-card-3" />
-            {roundPhase === 'waiting' && <span className="deck-label">Deal 2 cards</span>}
           </div>
         )}
 
