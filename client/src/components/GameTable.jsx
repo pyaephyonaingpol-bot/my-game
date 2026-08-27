@@ -251,7 +251,7 @@ export function GameTable({
           )}
 
           {inPlay && !showdownActive && peekEnabled && !myCardsPeeked && room.myHand?.cards?.length > 0 && (
-            <div className="table-peek-hint">Swipe your cards to peek · ♠ &gt; ♥ &gt; ♦ &gt; ♣</div>
+            <div className="table-peek-hint">Swipe cards to peek · ♠ &gt; ♥ &gt; ♦ &gt; ♣</div>
           )}
 
           {showdownActive && (
@@ -489,7 +489,8 @@ export function GameTable({
 
                 {!atShowdown &&
                   handLabel &&
-                  (!isMySeat || myCardsPeeked || !peekEnabled) && (
+                  (!isMySeat || myCardsPeeked || !peekEnabled) &&
+                  !(isMySeat && room.myHand) && (
                     <div className="seat-hand-label">{handLabel}</div>
                   )}
 
@@ -502,7 +503,11 @@ export function GameTable({
                   room.myHand &&
                   inPlay &&
                   (!peekEnabled || myCardsPeeked) && (
-                    <div className="seat-score">{room.myHand.points} pts</div>
+                    <div className="seat-score">
+                      {room.myHand.autoShan
+                        ? `Natural ${room.myHand.points}`
+                        : `${room.myHand.points} pts`}
+                    </div>
                   )}
 
                 {decision && decision !== 'pending' && inPlay && (
@@ -612,7 +617,11 @@ export function GameTable({
           <span className="hand-label-inline natural-inline">Natural round ready to settle</span>
         )}
 
-        {room.myHand?.label && inPlay && (!peekEnabled || myCardsPeeked) && (
+        {room.myHand?.label &&
+          inPlay &&
+          (!peekEnabled || myCardsPeeked) &&
+          !room.myHand.autoShan &&
+          roundPhase !== 'drawing' && (
           <span className="hand-label-inline">
             {room.myHand.label}
             {room.myHand.multiplier > 1 ? ` · ×${room.myHand.multiplier}` : ''}
