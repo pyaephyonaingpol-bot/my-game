@@ -58,8 +58,9 @@ export function PeekableCard({
     const dx = e.clientX - startRef.current.x;
     const dy = startRef.current.y - e.clientY; // up = reveal
     // Prefer vertical swipe; allow horizontal scratch too.
-    const delta = Math.max(dy, Math.abs(dx) * 0.85);
-    commitProgress(startRef.current.progress + delta / 72);
+    // Sensitive enough for short mouse drags and touch swipes.
+    const delta = Math.max(dy, Math.abs(dx) * 0.9, (Math.abs(dx) + Math.abs(dy)) * 0.55);
+    commitProgress(startRef.current.progress + delta / 48);
   };
 
   const onPointerUp = (e) => {
