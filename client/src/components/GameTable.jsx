@@ -8,7 +8,7 @@ const DEAL_FLY_MS = 360;
 
 /* Even 5-seat oval (angular step ~72° around the felt). */
 const VISUAL_SEAT_STYLES = [
-  { left: '50%', top: '88%' },
+  { left: '50%', top: '90%' },
   { left: '10%', top: '62%' },
   { left: '25%', top: '17%' },
   { left: '75%', top: '17%' },
