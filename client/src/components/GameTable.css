@@ -29,7 +29,7 @@
 
 .table-surface {
   position: absolute;
-  inset: 8% 10%;
+  inset: 10% 12%;
   border-radius: 50% / 42%;
   border: 2px solid rgba(255, 255, 255, 0.07);
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.25);
@@ -37,12 +37,97 @@
   background: radial-gradient(ellipse at 50% 45%, rgba(34, 90, 60, 0.35) 0%, transparent 70%);
 }
 
+/* Top status strip — bank banner or showdown summary (never center overlap) */
+.table-top-status {
+  position: absolute;
+  left: 50%;
+  top: max(2.5%, 8px);
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(92%, 360px);
+  pointer-events: none;
+}
+
+.table-bank-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(180, 83, 9, 0.88);
+  color: #fff7ed;
+  font-size: clamp(0.62rem, 1.35vmin, 0.78rem);
+  white-space: nowrap;
+}
+
+.bank-round-chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-round-left {
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.table-showdown-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: rgba(8, 20, 14, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  text-align: center;
+  animation: summary-fade-in 280ms ease-out;
+}
+
+.table-showdown-summary .summary-title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #86efac;
+}
+
+.table-showdown-summary .summary-detail {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.85);
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes summary-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Center deck — compact, no status clutter in the felt middle */
 .table-deck {
   position: absolute;
   left: 50%;
-  top: 46%;
-  width: clamp(36px, 4.2vmin, 56px);
-  height: clamp(48px, 5.6vmin, 74px);
+  top: 48%;
+  width: clamp(34px, 3.8vmin, 48px);
+  height: clamp(46px, 5.2vmin, 64px);
   z-index: 20;
   cursor: grab;
   touch-action: none;
@@ -63,9 +148,9 @@
   position: absolute;
   left: 0;
   top: 0;
-  min-width: clamp(36px, 4.2vmin, 56px) !important;
-  width: clamp(36px, 4.2vmin, 56px);
-  height: clamp(48px, 5.6vmin, 74px) !important;
+  min-width: clamp(34px, 3.8vmin, 48px) !important;
+  width: clamp(34px, 3.8vmin, 48px);
+  height: clamp(46px, 5.2vmin, 64px) !important;
   transition: transform 0.2s ease;
 }
 
@@ -75,12 +160,12 @@
 }
 
 .deck-card-2 {
-  transform: translate(3px, 3px) rotate(1deg);
+  transform: translate(2px, 2px) rotate(1deg);
   z-index: 2;
 }
 
 .deck-card-3 {
-  transform: translate(6px, 6px) rotate(3deg);
+  transform: translate(4px, 4px) rotate(3deg);
   z-index: 1;
 }
 
@@ -89,25 +174,63 @@
   left: 50%;
   top: 100%;
   transform: translateX(-50%);
-  margin-top: 10px;
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.65);
+  margin-top: 8px;
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.55);
   white-space: nowrap;
   pointer-events: none;
 }
 
+/*
+  Seats: hand DOM-first, then seat-info.
+  Flex direction aims the hand toward the table center.
+  0 bottom → column | 1 left → row-reverse | 2/3 top → column-reverse | 4 right → row
+*/
 .table-seat {
+  --seat-w: clamp(88px, 13vmin, 150px);
   position: absolute;
   z-index: 10;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: clamp(2px, 0.4vmin, 5px);
-  width: clamp(96px, 14vmin, 168px);
-  margin-left: calc(clamp(96px, 14vmin, 168px) / -2);
-  margin-top: calc(clamp(40px, 6vmin, 64px) / -1);
+  justify-content: center;
+  gap: clamp(4px, 0.7vmin, 8px);
+  width: var(--seat-w);
+  transform: translate(-50%, -50%);
   text-align: center;
   pointer-events: none;
+}
+
+.table-seat.seat-0 {
+  flex-direction: column;
+  width: clamp(110px, 16vmin, 180px);
+}
+
+.table-seat.seat-1 {
+  flex-direction: row-reverse;
+  width: auto;
+  max-width: min(46vw, 220px);
+}
+
+.table-seat.seat-2,
+.table-seat.seat-3 {
+  flex-direction: column-reverse;
+  width: clamp(100px, 14vmin, 160px);
+}
+
+.table-seat.seat-4 {
+  flex-direction: row;
+  width: auto;
+  max-width: min(46vw, 220px);
+}
+
+.seat-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.35vmin, 4px);
+  min-width: clamp(72px, 10vmin, 110px);
+  max-width: clamp(88px, 12vmin, 130px);
 }
 
 .table-seat.empty .seat-avatar {
@@ -154,41 +277,10 @@
   box-shadow: 0 0 12px rgba(34, 197, 94, 0.5);
 }
 
-.table-bank-banner {
-  position: absolute;
-  left: 50%;
-  top: max(4%, 12px);
-  transform: translateX(-50%);
-  z-index: 15;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(180, 83, 9, 0.85);
-  color: #fff7ed;
-  font-size: clamp(0.65rem, 1.4vmin, 0.8rem);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.bank-round-chip {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.28);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.bank-round-left {
-  font-weight: 500;
-  opacity: 0.9;
-}
-
 .bank-badge {
   position: absolute;
   top: -6px;
-  right: 14px;
+  right: -4px;
   z-index: 12;
   display: flex;
   flex-direction: column;
@@ -198,7 +290,7 @@
   border-radius: 4px;
   background: #b45309;
   color: #fff7ed;
-  font-size: 0.58rem;
+  font-size: 0.55rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   line-height: 1.15;
@@ -206,7 +298,7 @@
 }
 
 .bank-badge-round {
-  font-size: 0.55rem;
+  font-size: 0.52rem;
   font-weight: 700;
   letter-spacing: 0;
   opacity: 0.95;
@@ -214,82 +306,27 @@
 }
 
 .seat-bet {
-  font-size: 0.6rem;
+  font-size: 0.58rem;
   color: #fcd34d;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.table-deck.dimmed {
-  opacity: 0.35;
-  pointer-events: none;
-}
-
-.table-showdown-summary {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 18;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 14px;
-  border-radius: 12px;
-  background: rgba(8, 20, 14, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
-  text-align: center;
-  pointer-events: none;
-  animation: summary-fade-in 280ms ease-out;
-}
-
-.table-showdown-summary .summary-title {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #86efac;
-}
-
-.table-showdown-summary .summary-detail {
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.85);
-  max-width: 200px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@keyframes summary-fade-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -46%);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%);
-  }
-}
-
 .table-seat.showdown-seat {
   z-index: 22;
-  width: 132px;
-  margin-left: -66px;
-  gap: 4px;
 }
 
 .table-seat.showdown-seat .seat-hand.revealed {
-  min-height: 48px;
+  min-height: clamp(40px, 5.5vmin, 56px);
   gap: 3px;
+  padding: 3px;
 }
 
 .table-seat.showdown-seat .seat-hand .seat-card,
 .table-seat.showdown-seat .seat-hand .card-face {
-  min-width: 32px !important;
-  width: 32px;
-  height: 44px !important;
+  min-width: clamp(28px, 3.8vmin, 42px) !important;
+  width: clamp(28px, 3.8vmin, 42px);
+  height: clamp(38px, 5.2vmin, 56px) !important;
   padding: 2px 3px !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
@@ -312,11 +349,11 @@
 .seat-outcome-badge {
   position: absolute;
   top: -8px;
-  right: 12px;
+  right: -4px;
   z-index: 14;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.58rem;
+  font-size: 0.55rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   line-height: 1.2;
@@ -355,30 +392,30 @@
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  max-width: 124px;
+  max-width: 118px;
 }
 
 .table-seat.showdown-seat .seat-score {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: #fef08a;
 }
 
 .table-seat.showdown-seat .seat-hand-label {
-  font-size: 0.6rem;
+  font-size: 0.58rem;
   color: #bbf7d0;
   white-space: normal;
   line-height: 1.15;
   text-align: center;
-  max-width: 120px;
+  max-width: 110px;
   overflow: visible;
   text-overflow: unset;
 }
 
 .seat-vs-result {
-  font-size: 0.58rem;
+  font-size: 0.55rem;
   color: #e2e8f0;
   font-weight: 600;
-  max-width: 118px;
+  max-width: 110px;
   line-height: 1.15;
 }
 
@@ -390,11 +427,6 @@
   color: #fca5a5;
 }
 
-.table-seat.winner .seat-avatar {
-  border-color: #22c55e;
-  box-shadow: 0 0 14px rgba(34, 197, 94, 0.55);
-}
-
 .table-seat.won-vs-bank .seat-hand.revealed .seat-card {
   outline: 1px solid rgba(34, 197, 94, 0.45);
 }
@@ -404,15 +436,15 @@
 }
 
 .seat-avatar {
-  width: clamp(32px, 4.2vmin, 44px);
-  height: clamp(32px, 4.2vmin, 44px);
+  width: clamp(30px, 4vmin, 42px);
+  height: clamp(30px, 4vmin, 42px);
   border-radius: 50%;
   background: #151b31;
   border: 2px solid #4a5568;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: clamp(0.62rem, 1.4vmin, 0.78rem);
+  font-size: clamp(0.58rem, 1.3vmin, 0.75rem);
   font-weight: 700;
   color: #e2e8f0;
   flex-shrink: 0;
@@ -420,7 +452,7 @@
 }
 
 .seat-name {
-  font-size: clamp(0.58rem, 1.35vmin, 0.78rem);
+  font-size: clamp(0.55rem, 1.25vmin, 0.74rem);
   color: rgba(255, 255, 255, 0.88);
   max-width: 100%;
   line-height: 1.15;
@@ -430,54 +462,74 @@
 }
 
 .seat-balance {
-  font-size: clamp(0.58rem, 1.3vmin, 0.72rem);
+  font-size: clamp(0.55rem, 1.2vmin, 0.7rem);
   color: #86efac;
   font-variant-numeric: tabular-nums;
 }
 
+/* Cards sit in front of each seat with breathing room */
 .seat-hand {
   display: flex;
   flex-direction: row;
   justify-content: center;
   align-items: flex-end;
-  gap: clamp(2px, 0.5vmin, 6px);
-  margin-top: 2px;
-  min-height: clamp(38px, 5.5vmin, 58px);
+  flex-shrink: 0;
+  gap: clamp(2px, 0.45vmin, 5px);
+  padding: clamp(2px, 0.4vmin, 4px);
+  min-height: clamp(36px, 5vmin, 54px);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.table-seat.seat-1 .seat-hand,
+.table-seat.seat-4 .seat-hand {
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  min-width: clamp(30px, 4vmin, 46px);
+}
+
+.table-seat.seat-1 .seat-hand[data-count='2'],
+.table-seat.seat-1 .seat-hand[data-count='3'],
+.table-seat.seat-4 .seat-hand[data-count='2'],
+.table-seat.seat-4 .seat-hand[data-count='3'] {
+  flex-direction: row;
+  min-width: 0;
 }
 
 .seat-hand .seat-card,
 .seat-hand .card-face {
   position: relative;
   flex: 0 0 auto;
-  min-width: clamp(26px, 3.6vmin, 42px) !important;
-  width: clamp(26px, 3.6vmin, 42px);
-  height: clamp(36px, 5vmin, 56px) !important;
+  min-width: clamp(24px, 3.4vmin, 40px) !important;
+  width: clamp(24px, 3.4vmin, 40px);
+  height: clamp(34px, 4.8vmin, 54px) !important;
   padding: 2px 3px !important;
-  font-size: clamp(0.58rem, 1.3vmin, 0.75rem);
+  font-size: clamp(0.55rem, 1.2vmin, 0.72rem);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .seat-hand .card-rank {
-  font-size: 0.68rem;
+  font-size: 0.64rem;
 }
 
 .seat-hand .card-suit {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
 }
 
 .seat-hand-label {
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   color: #86efac;
   font-weight: 600;
   line-height: 1.1;
-  max-width: 110px;
+  max-width: 100px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .seat-decision {
-  font-size: 0.6rem;
+  font-size: 0.55rem;
   color: #fde68a;
   font-weight: 600;
   text-transform: uppercase;
@@ -485,7 +537,7 @@
 }
 
 .seat-score {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: #fef08a;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -498,16 +550,6 @@
   gap: 8px;
 }
 
-.showdown-banner {
-  margin-top: 12px;
-  text-align: center;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(34, 197, 94, 0.12);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  color: #bbf7d0;
-}
-
 .muted-inline {
   font-size: 0.82rem;
   color: #9aa6c8;
@@ -516,35 +558,35 @@
 .flying-card {
   position: absolute;
   left: 50%;
-  top: 46%;
+  top: 48%;
   z-index: 30;
-  width: clamp(26px, 3.6vmin, 42px);
-  height: clamp(36px, 5vmin, 56px);
-  margin-left: calc(clamp(26px, 3.6vmin, 42px) / -2);
-  margin-top: calc(clamp(36px, 5vmin, 56px) / -2);
+  width: clamp(24px, 3.4vmin, 40px);
+  height: clamp(34px, 4.8vmin, 54px);
+  margin-left: calc(clamp(24px, 3.4vmin, 40px) / -2);
+  margin-top: calc(clamp(34px, 4.8vmin, 54px) / -2);
   animation: card-fly-to-seat 380ms ease-in-out forwards;
   pointer-events: none;
 }
 
 .flying-card .fly-card,
 .flying-card .card-face {
-  min-width: clamp(26px, 3.6vmin, 42px) !important;
-  width: clamp(26px, 3.6vmin, 42px);
-  height: clamp(36px, 5vmin, 56px) !important;
+  min-width: clamp(24px, 3.4vmin, 40px) !important;
+  width: clamp(24px, 3.4vmin, 40px);
+  height: clamp(34px, 4.8vmin, 54px) !important;
   padding: 2px 3px !important;
 }
 
 @keyframes card-fly-to-seat {
   0% {
     left: 50%;
-    top: 46%;
+    top: 48%;
     transform: scale(1) rotate(0deg);
     opacity: 1;
   }
   100% {
     left: var(--to-left);
     top: var(--to-top);
-    transform: translate(calc((var(--card-index) - 1) * 10px), 18px) scale(0.95) rotate(1deg);
+    transform: translate(calc((var(--card-index) - 1) * 8px), 0) scale(0.95) rotate(1deg);
     opacity: 1;
   }
 }
@@ -615,27 +657,57 @@
   border-radius: 3px;
 }
 
-.table-seat.showdown-seat {
-  z-index: 22;
-  width: clamp(108px, 16vmin, 180px);
-  margin-left: calc(clamp(108px, 16vmin, 180px) / -2);
-}
-
-.table-seat.showdown-seat .seat-hand .seat-card,
-.table-seat.showdown-seat .seat-hand .card-face {
-  min-width: clamp(30px, 4vmin, 46px) !important;
-  width: clamp(30px, 4vmin, 46px);
-  height: clamp(40px, 5.5vmin, 60px) !important;
-}
-
 @media (max-width: 640px) {
+  .table-surface {
+    inset: 12% 6%;
+  }
+
+  .table-top-status {
+    max-width: 96%;
+    top: max(1.5%, 6px);
+  }
+
+  .table-bank-banner {
+    padding: 4px 10px;
+    font-size: 0.6rem;
+    white-space: normal;
+    text-align: center;
+  }
+
   .table-showdown-summary {
-    padding: 6px 10px;
+    padding: 5px 10px;
   }
 
   .table-showdown-summary .summary-detail {
-    max-width: 140px;
-    font-size: 0.65rem;
+    max-width: 160px;
+    font-size: 0.62rem;
+  }
+
+  .table-seat.seat-0 {
+    width: clamp(100px, 42vw, 160px);
+  }
+
+  .table-seat.seat-1,
+  .table-seat.seat-4 {
+    max-width: 48vw;
+    gap: 4px;
+  }
+
+  .table-seat.seat-2,
+  .table-seat.seat-3 {
+    width: clamp(84px, 36vw, 130px);
+  }
+
+  .seat-info {
+    min-width: 64px;
+    max-width: 96px;
+  }
+
+  .seat-hand .seat-card,
+  .seat-hand .card-face {
+    min-width: clamp(22px, 7vw, 34px) !important;
+    width: clamp(22px, 7vw, 34px);
+    height: clamp(30px, 9.5vw, 46px) !important;
   }
 
   .table-controls {
@@ -647,5 +719,29 @@
   .table-controls .ghost {
     padding: 8px 10px;
     font-size: 0.85rem;
+  }
+}
+
+@media (max-height: 520px) {
+  .table-surface {
+    inset: 8% 10%;
+  }
+
+  .seat-hand {
+    min-height: 30px;
+    padding: 1px;
+  }
+
+  .seat-hand .seat-card,
+  .seat-hand .card-face {
+    min-width: 22px !important;
+    width: 22px;
+    height: 30px !important;
+  }
+
+  .seat-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 0.55rem;
   }
 }
