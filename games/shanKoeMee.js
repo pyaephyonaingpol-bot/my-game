@@ -126,7 +126,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
       const revealed = room.game.revealed;
       const autoShan = isAutoShan(cards);
-      const evaluation = revealed ? evaluateShanKoeMeeHand(cards) : null;
+      const evaluation = revealed || autoShan ? evaluateShanKoeMeeHand(cards) : null;
 
       playerHands.push({
         playerId,
@@ -134,10 +134,11 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         seatIndex: seatIndexForPlayer(room, playerId),
         cardCount: cards.length,
         cards: revealed ? cards.map(formatCard) : null,
-        label: evaluation?.label || null,
-        points: evaluation?.points ?? null,
+        label: revealed ? evaluation?.label || null : autoShan ? (evaluation.points === 9 ? 'Natural 9' : 'Natural 8') : null,
+        points: revealed ? evaluation?.points ?? null : null,
         decision,
         autoShan,
+        natural: autoShan,
         isBank,
         betAgainstBank: fromCents(room.bets.get(playerId) || 0),
       });
@@ -145,6 +146,10 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
     const pendingCount = [...room.game.decisions.values()].filter(
       (d) => d === 'pending',
+    ).length;
+
+    const naturalCount = seatedPlayers(room).filter(({ playerId }) =>
+      isAutoShan(room.game.hands.get(playerId) || []),
     ).length;
 
     return {
@@ -164,6 +169,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       totalAgainstBank: fromCents(room.potCents),
       initialCards: INITIAL_CARDS,
       maxCards: MAX_CARDS,
+      naturalCount,
+      naturalRound: inPlay && naturalCount > 0 && pendingCount === 0,
+      suitPowerOrder: '♠ > ♥ > ♦ > ♣',
     };
   }
 
@@ -195,7 +203,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         points: evaluation.points,
         cardCount: cards.length,
         autoShan: evaluation.autoShan,
+        natural: evaluation.natural || evaluation.autoShan,
         multiplier: evaluation.multiplier,
+        powerCard: evaluation.powerCard || null,
       },
       myDecision: decision,
       canHit: canAct && cards.length === INITIAL_CARDS,
@@ -290,7 +300,24 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       }
     }
 
-    if (this.allDecisionsDone(room)) {
+    const naturalPlayers = seatedPlayers(room)
+      .filter(({ playerId }) => isAutoShan(room.game.hands.get(playerId)))
+      .map(({ playerId, seatIndex }) => {
+        const cards = room.game.hands.get(playerId);
+        const evaluation = evaluateShanKoeMeeHand(cards);
+        return {
+          playerId,
+          seatIndex,
+          playerName: room.players.get(playerId)?.name || null,
+          points: evaluation.points,
+          label: evaluation.label,
+          isBank: playerId === room.dealerId,
+        };
+      });
+
+    // Natural 8/9 auto-stand — if nobody needs Hit/Stay, skip drawing entirely.
+    const naturalRound = this.allDecisionsDone(room);
+    if (naturalRound) {
       room.game.phase = 'ready';
     }
 
@@ -302,6 +329,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           cardsPerPlayer: INITIAL_CARDS,
           dealerId: room.dealerId,
           phase: room.game.phase,
+          naturalRound,
+          naturalPlayers,
         },
       },
       extraBroadcasts: [
@@ -313,6 +342,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
             deliveries: this.buildDealDeliveries(room),
             phase: room.game.phase,
             append: false,
+            naturalRound,
+            naturalPlayers,
           },
         },
       ],
@@ -452,14 +483,24 @@ class ShanKoeMeeEngine extends CardBankerEngine {
               ? 'lose'
               : 'push',
         resultLabel: isBank
-          ? 'BANK'
+          ? evaluation.autoShan
+            ? `BANK · ${evaluation.label}`
+            : 'BANK'
           : match?.winner === 'player'
-            ? `Beat Bank · +$${fromCents(match.payoutCents || 0).toFixed(2)}`
+            ? `Beat Bank · +$${fromCents(match.payoutCents || 0).toFixed(2)}${
+                match.tiebreakDetail ? ` · ${match.tiebreakDetail}` : ''
+              }`
             : match?.tied
               ? 'Tie · Bank takes'
-              : `Lost to Bank · -$${fromCents(match.betCents || 0).toFixed(2)}`,
+              : `Lost to Bank · -$${fromCents(match.betCents || 0).toFixed(2)}${
+                  match.tiebreakDetail ? ` · ${match.tiebreakDetail}` : ''
+                }`,
         won: !isBank && match?.winner === 'player',
         betAgainstBank: fromCents(match?.betCents || room.bets.get(playerId) || 0),
+        tiebreakReason: match?.tiebreakReason || null,
+        tiebreakDetail: match?.tiebreakDetail || null,
+        natural: evaluation.autoShan,
+        powerCard: evaluation.powerCard || null,
       });
     }
 
@@ -526,6 +567,10 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         playerLabel: vs.playerEval.label,
         bankPoints: vs.bankEval.points,
         bankLabel: vs.bankEval.label,
+        playerNatural: Boolean(vs.playerEval.autoShan),
+        bankNatural: Boolean(vs.bankEval.autoShan),
+        tiebreakReason: vs.explanation?.reason || null,
+        tiebreakDetail: vs.explanation?.detail || null,
       });
     }
 

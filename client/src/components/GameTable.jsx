@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { socket } from '../socket';
 import { CardBack, CardFace } from './Card';
+import { PeekableCard } from './PeekableCard';
 import './GameTable.css';
 
 const TABLE_SEAT_COUNT = 5;
@@ -8,7 +9,7 @@ const DEAL_FLY_MS = 360;
 
 /* Even 5-seat oval (angular step ~72° around the felt). */
 const VISUAL_SEAT_STYLES = [
-  { left: '50%', top: '88%' },
+  { left: '50%', top: '90%' },
   { left: '10%', top: '62%' },
   { left: '25%', top: '17%' },
   { left: '75%', top: '17%' },
@@ -44,6 +45,7 @@ export function GameTable({
   const [seatCards, setSeatCards] = useState({});
   const [deckOffset, setDeckOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  const [peekedCards, setPeekedCards] = useState({});
   const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
   const dealTimers = useRef([]);
   const tableRef = useRef(null);
@@ -51,6 +53,7 @@ export function GameTable({
 
   const roundPhase = room.roundPhase || 'waiting';
   const allowsHit = Boolean(room.rules?.allowsHit || room.allowsHit);
+  const peekEnabled = Boolean(room.versusBank || room.rules?.versusBank || allowsHit);
   const maxCards =
     room.rules?.maxCardsPerPlayer || room.maxCards || (allowsHit ? 3 : room.rules?.cardsPerPlayer || 5);
   const myPlayer = room.players?.find((p) => p.id === socketId);
@@ -59,6 +62,10 @@ export function GameTable({
   const canHit = Boolean(room.canHit);
   const canStay = Boolean(room.canStay);
   const inPlay = roundPhase === 'drawing' || roundPhase === 'ready' || roundPhase === 'dealt';
+  const naturalRound = Boolean(room.naturalRound);
+  const myCardsPeeked =
+    Boolean(room.myHand?.cards?.length) &&
+    room.myHand.cards.every((card, i) => peekedCards[`${mySeatIndex}-${i}-${card}`]);
 
   const clearDealTimers = useCallback(() => {
     dealTimers.current.forEach((id) => clearTimeout(id));
@@ -130,6 +137,7 @@ export function GameTable({
       setSeatCards({});
       setFlyingCards([]);
       setDeckOffset({ x: 0, y: 0 });
+      setPeekedCards({});
     }
   }, [roundPhase, clearDealTimers]);
 
@@ -236,6 +244,16 @@ export function GameTable({
             </div>
           )}
 
+          {inPlay && !showdownActive && naturalRound && (
+            <div className="table-natural-banner">
+              Natural round — Auto 8/9 stands · no third card
+            </div>
+          )}
+
+          {inPlay && !showdownActive && peekEnabled && !myCardsPeeked && room.myHand?.cards?.length > 0 && (
+            <div className="table-peek-hint">Swipe your cards to peek · ♠ &gt; ♥ &gt; ♦ &gt; ♣</div>
+          )}
+
           {showdownActive && (
             <div className="table-showdown-summary">
               {versusBank || room.lastShowdown?.versusBank ? (
@@ -283,17 +301,18 @@ export function GameTable({
 
         {flyingCards.map((fly) => {
           const style = seatStyleFor(fly.seatIndex, mySeatIndex);
+          const showFlyFace = fly.isMine && !peekEnabled;
           return (
             <div
               key={fly.id}
-              className={`flying-card ${fly.isMine ? 'face-up' : 'face-down'}`}
+              className={`flying-card ${showFlyFace ? 'face-up' : 'face-down'}`}
               style={{
                 '--to-left': style.left,
                 '--to-top': style.top,
                 '--card-index': fly.cardIndex,
               }}
             >
-              {fly.isMine ? (
+              {showFlyFace ? (
                 <CardFace card={fly.card} className="fly-card" />
               ) : (
                 <CardBack className="fly-card" />
@@ -348,6 +367,14 @@ export function GameTable({
                   ? showdownHand.resultLabel?.replace(/^Lost to Bank ·\s*/, '') || null
                   : null
               : null;
+          const isMySeat = slot.playerId === socketId;
+          const usePeek =
+            peekEnabled &&
+            isMySeat &&
+            inPlay &&
+            !atShowdown &&
+            displayCards.length > 0 &&
+            displayCards[0] !== 'back';
 
           return (
             <div
@@ -356,13 +383,14 @@ export function GameTable({
                 'table-seat',
                 `seat-${visual}`,
                 slot.occupied ? 'occupied' : 'empty',
-                slot.playerId === socketId ? 'self' : '',
+                isMySeat ? 'self' : '',
                 isWinner ? 'winner' : '',
                 isLoser ? 'lost-to-bank' : '',
                 isBotSeat ? 'bot-seat' : '',
                 isBankSeat ? 'bank-seat' : '',
                 atShowdown ? 'showdown-seat' : '',
                 vsResult === 'win' ? 'won-vs-bank' : '',
+                handInfo?.natural || (isMySeat && room.myHand?.natural) ? 'natural-seat' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -370,21 +398,38 @@ export function GameTable({
             >
               {displayCards.length > 0 && (
                 <div
-                  className={`seat-hand ${atShowdown ? 'revealed' : ''}`}
+                  className={`seat-hand ${atShowdown ? 'revealed' : ''} ${usePeek ? 'peek-hand' : ''}`}
                   data-count={displayCards.length}
                 >
-                  {displayCards.map((card, i) =>
-                    displayFaceUp && card !== 'back' ? (
-                      <CardFace
-                        key={`${slot.seatIndex}-${i}-${card}`}
-                        card={card}
-                        className={`seat-card ${atShowdown ? 'reveal-card' : ''}`}
-                        style={atShowdown ? { animationDelay: `${i * 60}ms` } : undefined}
-                      />
-                    ) : (
+                  {displayCards.map((card, i) => {
+                    if (usePeek && card !== 'back') {
+                      const peekKey = `${slot.seatIndex}-${i}-${card}`;
+                      return (
+                        <PeekableCard
+                          key={peekKey}
+                          card={card}
+                          className="seat-card"
+                          forceRevealed={Boolean(peekedCards[peekKey])}
+                          onFullyRevealed={() =>
+                            setPeekedCards((prev) => ({ ...prev, [peekKey]: true }))
+                          }
+                        />
+                      );
+                    }
+                    if (displayFaceUp && card !== 'back') {
+                      return (
+                        <CardFace
+                          key={`${slot.seatIndex}-${i}-${card}`}
+                          card={card}
+                          className={`seat-card ${atShowdown ? 'reveal-card' : ''}`}
+                          style={atShowdown ? { animationDelay: `${i * 60}ms` } : undefined}
+                        />
+                      );
+                    }
+                    return (
                       <CardBack key={`${slot.seatIndex}-${i}-back`} className="seat-card" />
-                    ),
-                  )}
+                    );
+                  })}
                 </div>
               )}
 
@@ -406,13 +451,20 @@ export function GameTable({
                     </span>
                   </div>
                 )}
+                {!atShowdown &&
+                  handInfo?.natural &&
+                  (!isMySeat || myCardsPeeked || !peekEnabled) && (
+                    <div className="natural-badge" title="Natural 8/9 — no third card">
+                      {handInfo.label || 'NATURAL'}
+                    </div>
+                  )}
 
                 <div className="seat-name">
                   {slot.occupied ? (
                     <>
                       {slot.playerName}
                       {isBotSeat && ' · AI'}
-                      {slot.playerId === socketId && ' (you)'}
+                      {isMySeat && ' (you)'}
                     </>
                   ) : (
                     'Open seat'
@@ -429,22 +481,37 @@ export function GameTable({
                       <span className="seat-score">{handPoints} pts</span>
                     )}
                     {handLabel && <span className="seat-hand-label">{handLabel}</span>}
+                    {showdownHand?.tiebreakDetail && (
+                      <span className="seat-tiebreak">{showdownHand.tiebreakDetail}</span>
+                    )}
                   </div>
                 )}
 
-                {!atShowdown && handLabel && <div className="seat-hand-label">{handLabel}</div>}
+                {!atShowdown &&
+                  handLabel &&
+                  (!isMySeat || myCardsPeeked || !peekEnabled) && (
+                    <div className="seat-hand-label">{handLabel}</div>
+                  )}
 
                 {atShowdown && payoutText && (
                   <div className={`seat-vs-result ${isWinner ? 'win' : 'lose'}`}>{payoutText}</div>
                 )}
 
-                {!atShowdown && slot.playerId === socketId && room.myHand && inPlay && (
-                  <div className="seat-score">{room.myHand.points} pts</div>
-                )}
+                {!atShowdown &&
+                  isMySeat &&
+                  room.myHand &&
+                  inPlay &&
+                  (!peekEnabled || myCardsPeeked) && (
+                    <div className="seat-score">{room.myHand.points} pts</div>
+                  )}
 
                 {decision && decision !== 'pending' && inPlay && (
                   <div className="seat-decision">
-                    {decision === 'hit' ? 'Hit' : decision === 'autoshan' ? 'AutoShan' : 'Stay'}
+                    {decision === 'hit'
+                      ? 'Hit'
+                      : decision === 'autoshan'
+                        ? 'Natural'
+                        : 'Stay'}
                   </div>
                 )}
 
@@ -468,20 +535,39 @@ export function GameTable({
 
         {allowsHit && roundPhase === 'drawing' && (
           <div className="action-row">
-            <button type="button" className="primary" disabled={!canHit} onClick={onHit}>
+            <button
+              type="button"
+              className="primary"
+              disabled={!canHit || (peekEnabled && !myCardsPeeked)}
+              onClick={onHit}
+              title={peekEnabled && !myCardsPeeked ? 'Peek your cards first' : undefined}
+            >
               Draw 3rd Card (Hit)
             </button>
-            <button type="button" className="ghost" disabled={!canStay} onClick={onStay}>
+            <button
+              type="button"
+              className="ghost"
+              disabled={!canStay || (peekEnabled && !myCardsPeeked)}
+              onClick={onStay}
+              title={peekEnabled && !myCardsPeeked ? 'Peek your cards first' : undefined}
+            >
               Stand (Stay)
             </button>
-            {room.myHand?.autoShan && (
-              <span className="hand-label-inline">AutoShan {room.myHand.points} — standing</span>
+            {room.myHand?.autoShan && myCardsPeeked && (
+              <span className="hand-label-inline natural-inline">
+                Natural {room.myHand.points} — auto stand · no 3rd card
+              </span>
             )}
-            {room.myHand && !room.myHand.autoShan && (canHit || canStay) && (
+            {room.myHand && !room.myHand.autoShan && (canHit || canStay) && myCardsPeeked && (
               <span className="hand-label-inline">Your score: {room.myHand.points}</span>
             )}
+            {peekEnabled && !myCardsPeeked && room.myHand?.cards?.length > 0 && (
+              <span className="muted-inline">Swipe your cards to reveal</span>
+            )}
             {!canHit && !canStay && room.myDecision && room.myDecision !== 'pending' && (
-              <span className="muted-inline">You chose: {room.myDecision}</span>
+              <span className="muted-inline">
+                You chose: {room.myDecision === 'autoshan' ? 'Natural stand' : room.myDecision}
+              </span>
             )}
           </div>
         )}
@@ -522,7 +608,11 @@ export function GameTable({
           <span className="muted-inline">Waiting on {room.pendingDecisions} player(s)…</span>
         )}
 
-        {room.myHand?.label && inPlay && (
+        {naturalRound && roundPhase === 'ready' && (
+          <span className="hand-label-inline natural-inline">Natural round ready to settle</span>
+        )}
+
+        {room.myHand?.label && inPlay && (!peekEnabled || myCardsPeeked) && (
           <span className="hand-label-inline">
             {room.myHand.label}
             {room.myHand.multiplier > 1 ? ` · ×${room.myHand.multiplier}` : ''}
