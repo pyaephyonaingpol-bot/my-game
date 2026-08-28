@@ -1,73 +1,47 @@
 .skm-squeeze-card {
   position: relative;
   flex: 0 0 auto;
+  width: min(44vw, 196px);
+  height: min(62vw, 276px);
   touch-action: none;
   user-select: none;
 }
 
 .skm-squeeze-card.is-active {
-  filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.5));
 }
 
-.skm-squeeze-face {
-  transition: clip-path 50ms linear;
+.skm-squeeze-face-wrap {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: clip-path 40ms linear;
+  will-change: clip-path;
 }
 
-.skm-squeeze-card.is-peeked .skm-squeeze-face {
+.skm-squeeze-card.is-dragging .skm-squeeze-face-wrap {
+  transition: none;
+}
+
+.skm-squeeze-card.is-peeked .skm-squeeze-face-wrap {
   clip-path: none !important;
 }
 
-/* Progressive squeeze reveal — rank/suit hidden until lines exposed */
-.skm-squeeze-face .card-rank,
-.skm-squeeze-face .card-suit,
-.skm-squeeze-face .card-pip {
-  visibility: hidden;
-  opacity: 0;
-}
-
-.skm-squeeze-face .card-rank.edge {
-  visibility: visible;
-  opacity: 1;
-  clip-path: inset(0 0 calc(100% - 12px) 0);
-}
-
-.skm-squeeze-face .card-corner.show-rank .card-rank {
-  clip-path: none;
-}
-
-.skm-squeeze-face .card-suit.on,
-.skm-squeeze-face .card-pip.on {
-  visibility: visible;
-  opacity: 1;
-}
-
-.skm-suit-band {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  width: 24%;
-  height: 14px;
-  border-radius: 3px;
-  z-index: 3;
-}
-
-.skm-squeeze-card.red .skm-suit-band {
-  background: linear-gradient(180deg, #f87171, #dc2626);
-}
-
-.skm-squeeze-card.black .skm-suit-band {
-  background: linear-gradient(180deg, #64748b, #1e293b);
+.skm-squeeze-face {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .skm-squeeze-cover {
   position: absolute;
   inset: 0;
   z-index: 4;
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: grab;
   touch-action: none;
   will-change: transform;
-  transition: transform 45ms linear;
+  transition: transform 40ms linear;
 }
 
 .skm-squeeze-cover:active,
@@ -80,53 +54,46 @@
   width: 100%;
   height: 100%;
   display: block;
-  border-radius: 10px;
+  border-radius: 12px;
+}
+
+.skm-squeeze-grip {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 0 0 10px 0;
+  background: linear-gradient(135deg, transparent 45%, rgba(255, 255, 255, 0.18) 46%);
+  pointer-events: none;
 }
 
 .skm-line-meter {
   position: absolute;
   left: 50%;
-  bottom: -20px;
+  bottom: -22px;
   transform: translateX(-50%);
   display: flex;
   gap: 6px;
+  z-index: 5;
 }
 
 .skm-line-meter span {
-  width: 18px;
+  width: 20px;
   height: 3px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.22);
   transition: background 80ms ease, transform 80ms ease;
 }
 
 .skm-line-meter span.on {
   background: #fbbf24;
-  transform: scaleY(1.5);
-}
-
-.skm-squeeze-stack {
-  position: relative;
-  width: min(54vw, 240px);
-  height: min(68vw, 310px);
-  padding-bottom: 22px;
-}
-
-.skm-stack-bottom {
-  position: absolute;
-  transform: translate(-16px, 12px) rotate(-5deg);
-  z-index: 1;
-}
-
-.skm-stack-top {
-  position: absolute;
-  transform: translate(18px, -8px) rotate(4deg);
-  z-index: 2;
+  transform: scaleY(1.6);
 }
 
 @media (min-width: 720px) {
-  .skm-squeeze-stack {
-    width: 250px;
-    height: 320px;
+  .skm-squeeze-card {
+    width: 196px;
+    height: 276px;
   }
 }

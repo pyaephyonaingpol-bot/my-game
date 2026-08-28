@@ -52,18 +52,20 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding: 24px 16px;
+  gap: 16px;
+  padding: 24px 16px 28px;
   pointer-events: auto;
+  width: min(100%, 480px);
 }
 
 .squeeze-modal-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: min(68vw, 320px);
+  min-height: min(72vw, 360px);
   touch-action: none;
   pointer-events: auto;
+  padding-bottom: 8px;
 }
 
 .squeeze-modal-hint {
