@@ -1,4 +1,5 @@
 import { parseCard, suitClass } from './cardUtils';
+import './Card.css';
 
 export function CardFace({ card, className = '', style }) {
   const { rank, suit } = parseCard(card);
@@ -11,5 +12,9 @@ export function CardFace({ card, className = '', style }) {
 }
 
 export function CardBack({ className = '' }) {
-  return <span className={`card-face card-back ${className}`} />;
+  return (
+    <span className={`card-face card-back ${className}`} aria-hidden="true">
+      <span className="card-back-inner" />
+    </span>
+  );
 }
