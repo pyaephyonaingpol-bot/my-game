@@ -14,7 +14,8 @@ const {
 } = require('./bots/botManager');
 
 const app = express();
-const PORT = 5000;
+const PORT = Number(process.env.PORT) || 5000;
+const HOST = process.env.HOST || '0.0.0.0';
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS_CAP = 10;
 
@@ -147,14 +148,14 @@ function getCurrentRoom(socket) {
 }
 
 function applyEngineResult(room, result, ack) {
-  if (result.broadcast) {
+  if (result?.broadcast) {
     io.to(room.id).emit(result.broadcast.event, {
       ...result.broadcast.data,
       room: publicRoom(room),
     });
   }
 
-  if (result.extraBroadcasts) {
+  if (result?.extraBroadcasts) {
     for (const extra of result.extraBroadcasts) {
       io.to(room.id).emit(extra.event, {
         ...extra.data,
@@ -169,8 +170,8 @@ function applyEngineResult(room, result, ack) {
 
   if (typeof ack === 'function') {
     ack({
-      event: result.broadcast?.event || 'game:ok',
-      ...(result.broadcast?.data || {}),
+      event: result?.broadcast?.event || 'game:ok',
+      ...(result?.broadcast?.data || {}),
     });
   }
 }
@@ -188,13 +189,26 @@ function dispatchGameAction(socket, action, payload = {}, ack) {
   }
 
   const { room } = current;
-  const result = room.engine.handle(action, { room, socket, payload });
+  let result;
+  try {
+    result = room.engine.handle(action, { room, socket, payload });
+  } catch (err) {
+    console.error(`Game action "${action}" failed:`, err);
+    reply('room:error', { message: 'An unexpected game error occurred.' });
+    return;
+  }
+
   if (result.error) {
     reply('room:error', { message: result.error });
     return;
   }
 
-  applyEngineResult(room, result, ack);
+  try {
+    applyEngineResult(room, result, ack);
+  } catch (err) {
+    console.error(`Failed to apply "${action}" result:`, err);
+    reply('room:error', { message: 'Failed to update the game state.' });
+  }
 }
 
 function leaveRoom(socket) {
@@ -482,6 +496,11 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+server.on('error', (err) => {
+  console.error('HTTP server error:', err);
+  process.exit(1);
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Server running on ${HOST}:${PORT}`);
 });
