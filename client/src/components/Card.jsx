@@ -2,6 +2,7 @@ import { parseCard, suitClass } from './cardUtils';
 import './Card.css';
 
 export function CardFace({ card, className = '', style, size = 'default' }) {
+  if (!card || card === 'back') return null;
   const { rank, suit } = parseCard(card);
   return (
     <span

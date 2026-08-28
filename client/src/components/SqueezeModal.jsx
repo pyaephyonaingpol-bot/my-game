@@ -62,6 +62,15 @@ export function SqueezeModal({
   const revealNatural = fullyPeeked && autoShan;
   const actionsReady = fullyPeeked;
 
+  const enterResult = useCallback(() => {
+    setPhase('result');
+  }, []);
+
+  const closeModal = useCallback(() => {
+    window.clearTimeout(resultTimer.current);
+    onDismiss?.();
+  }, [onDismiss]);
+
   useEffect(() => {
     if (open) setPhase('peek');
   }, [open, cardsKey]);
@@ -87,15 +96,6 @@ export function SqueezeModal({
 
     return undefined;
   }, [open, phase, fullyPeeked, myDecision, revealNatural, safeCards.length, enterResult]);
-
-  const closeModal = useCallback(() => {
-    window.clearTimeout(resultTimer.current);
-    onDismiss?.();
-  }, [onDismiss]);
-
-  const enterResult = useCallback(() => {
-    setPhase('result');
-  }, []);
 
   useEffect(() => {
     if (!open || phase !== 'result') return undefined;
