@@ -122,10 +122,27 @@
 }
 
 .seat-hand.awaiting-peek {
+  pointer-events: auto;
   cursor: pointer;
-  outline: 1px dashed rgba(250, 204, 21, 0.4);
+  touch-action: manipulation;
+  position: relative;
+  z-index: 15;
+  outline: 1px dashed rgba(250, 204, 21, 0.45);
   outline-offset: 3px;
   border-radius: 8px;
+}
+
+.seat-hand.awaiting-peek .seat-card {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.seat-hand.awaiting-peek .card-back {
+  cursor: pointer;
+}
+
+.table-seat.self:has(.awaiting-peek) {
+  z-index: 18;
 }
 
 @keyframes summary-fade-in {

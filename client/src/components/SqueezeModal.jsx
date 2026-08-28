@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { SqueezeCard, SqueezeStack } from './SqueezeCard';
 import './SqueezeModal.css';
 
 /**
- * Focused full-screen squeeze view — large cards, minimal chrome.
+ * Focused full-screen squeeze view — portaled to document.body for reliable stacking.
  */
 export function SqueezeModal({ cards, open, peekedMap, onCardPeeked, onDismiss, onComplete }) {
   const safeCards = useMemo(
@@ -17,6 +18,15 @@ export function SqueezeModal({ cards, open, peekedMap, onCardPeeked, onDismiss, 
     if (open) setClosing(false);
   }, [open, cardsKey]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
   const peekedCount = safeCards.reduce(
     (n, card, i) => n + (peekedMap?.[`${i}-${card}`] ? 1 : 0),
     0,
@@ -29,12 +39,12 @@ export function SqueezeModal({ cards, open, peekedMap, onCardPeeked, onDismiss, 
     window.setTimeout(() => {
       onComplete?.();
       setClosing(false);
-    }, 380);
+    }, 300);
   }, [closing, onComplete]);
 
   useEffect(() => {
     if (!open || !allPeeked || closing) return undefined;
-    const t = window.setTimeout(finish, 500);
+    const t = window.setTimeout(finish, 450);
     return () => window.clearTimeout(t);
   }, [open, allPeeked, closing, finish]);
 
@@ -43,12 +53,30 @@ export function SqueezeModal({ cards, open, peekedMap, onCardPeeked, onDismiss, 
   const useStack = safeCards.length === 2;
   const activeCardIndex = safeCards.findIndex((card, i) => !peekedMap?.[`${i}-${card}`]);
 
-  return (
-    <div className={`squeeze-modal ${closing ? 'is-closing' : ''}`} role="dialog" aria-modal="true">
-      <button type="button" className="squeeze-modal-close" onClick={onDismiss} aria-label="Close">
+  const modal = (
+    <div
+      className={`squeeze-modal ${closing ? 'is-closing' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Peek your cards"
+    >
+      <button
+        type="button"
+        className="squeeze-modal-close"
+        onClick={(e) => {
+          e.stopPropagation();
+          onDismiss?.();
+        }}
+        aria-label="Close"
+      >
         ×
       </button>
-      <div className="squeeze-modal-scrim" onClick={onDismiss} aria-hidden="true" />
+      <button
+        type="button"
+        className="squeeze-modal-scrim"
+        onClick={onDismiss}
+        aria-label="Close peek"
+      />
 
       <div className="squeeze-modal-body">
         <div className="squeeze-modal-stage">
@@ -82,4 +110,6 @@ export function SqueezeModal({ cards, open, peekedMap, onCardPeeked, onDismiss, 
       </div>
     </div>
   );
+
+  return createPortal(modal, document.body);
 }
