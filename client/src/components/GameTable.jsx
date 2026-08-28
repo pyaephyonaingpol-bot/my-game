@@ -51,6 +51,7 @@ export function GameTable({
   const dealTimers = useRef([]);
   const tableRef = useRef(null);
   const dealSeq = useRef(0);
+  const autoSqueezeFor = useRef('');
 
   const roundPhase = room.roundPhase || 'waiting';
   const allowsHit = Boolean(room.rules?.allowsHit || room.allowsHit);
@@ -163,8 +164,30 @@ export function GameTable({
       setDeckOffset({ x: 0, y: 0 });
       setPeekedCards({});
       setSqueezeOpen(false);
+      autoSqueezeFor.current = '';
     }
   }, [roundPhase, clearDealTimers]);
+
+  // Auto-open squeeze view when a new hand is dealt (after deal animation lands).
+  useEffect(() => {
+    if (!peekEnabled || !inPlay || myCardsPeeked || !myHandCards.length) return;
+    if (mySeatIndex == null) return;
+    if (flyingCards.some((f) => f.isMine)) return;
+
+    const signature = `${mySeatIndex}:${myHandCards.join(',')}`;
+    if (autoSqueezeFor.current === signature) return;
+
+    autoSqueezeFor.current = signature;
+    const timer = window.setTimeout(() => setSqueezeOpen(true), 100);
+    return () => window.clearTimeout(timer);
+  }, [
+    peekEnabled,
+    inPlay,
+    myCardsPeeked,
+    myHandCards,
+    mySeatIndex,
+    flyingCards,
+  ]);
 
   useEffect(() => {
     if (mySeatIndex == null || !room.myHand?.cards?.length || !inPlay) return;
@@ -624,9 +647,6 @@ export function GameTable({
             )}
             {room.myHand && !room.myHand.autoShan && (canHit || canStay) && myCardsPeeked && (
               <span className="hand-label-inline">Your score: {room.myHand.points}</span>
-            )}
-            {peekEnabled && !myCardsPeeked && myHandCards.length > 0 && (
-              <span className="muted-inline">Tap your cards to peek</span>
             )}
             {!canHit && !canStay && room.myDecision && room.myDecision !== 'pending' && (
               <span className="muted-inline">
