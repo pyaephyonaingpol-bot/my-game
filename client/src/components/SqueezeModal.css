@@ -128,3 +128,10 @@
   color: #86efac;
   text-align: center;
 }
+
+.squeeze-modal-result-msg {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.85);
+}

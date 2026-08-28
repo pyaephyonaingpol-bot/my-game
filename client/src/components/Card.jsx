@@ -1,17 +1,44 @@
 import { parseCard, suitClass } from './cardUtils';
 import './Card.css';
 
-export function CardFace({ card, className = '', style }) {
+export function CardFace({ card, className = '', style, size = 'default' }) {
   const { rank, suit } = parseCard(card);
   return (
-    <span className={`card-face ${suitClass(card)} ${className}`} style={style}>
-      <span className="card-rank">{rank}</span>
-      <span className="card-suit">{suit}</span>
+    <span
+      className={[
+        'card-face',
+        suitClass(card),
+        size !== 'default' ? `card-${size}` : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={style}
+    >
+      <span className="card-corner card-corner-tl">
+        <span className="card-rank">{rank}</span>
+        <span className="card-suit">{suit}</span>
+      </span>
+      <span className="card-pip" aria-hidden="true">
+        {suit}
+      </span>
+      <span className="card-corner card-corner-br">
+        <span className="card-rank">{rank}</span>
+        <span className="card-suit">{suit}</span>
+      </span>
     </span>
   );
 }
 
-export function CardBack({ className = '', style, onClick, onPointerUp, role, tabIndex, 'aria-label': ariaLabel }) {
+export function CardBack({
+  className = '',
+  style,
+  onClick,
+  onPointerUp,
+  role,
+  tabIndex,
+  'aria-label': ariaLabel,
+}) {
   return (
     <span
       className={`card-face card-back ${className}`}

@@ -1,7 +1,5 @@
 .skm-squeeze-card {
   position: relative;
-  width: min(46vw, 200px);
-  height: min(64vw, 280px);
   flex: 0 0 auto;
   touch-action: none;
   user-select: none;
@@ -12,12 +10,6 @@
 }
 
 .skm-squeeze-face {
-  position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #fff;
-  border: 1px solid #cbd5e1;
   transition: clip-path 50ms linear;
 }
 
@@ -25,72 +17,28 @@
   clip-path: none !important;
 }
 
-.skm-corner {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1;
-  z-index: 2;
-}
-
-.skm-corner.tl {
-  top: 10px;
-  left: 10px;
-}
-
-.skm-corner.br {
-  bottom: 10px;
-  right: 10px;
-  transform: rotate(180deg);
-}
-
-.skm-rank,
-.skm-suit,
-.skm-pip {
+/* Progressive squeeze reveal — rank/suit hidden until lines exposed */
+.skm-squeeze-face .card-rank,
+.skm-squeeze-face .card-suit,
+.skm-squeeze-face .card-pip {
   visibility: hidden;
   opacity: 0;
 }
 
-.skm-rank.edge {
+.skm-squeeze-face .card-rank.edge {
   visibility: visible;
   opacity: 1;
   clip-path: inset(0 0 calc(100% - 12px) 0);
 }
 
-.skm-corner.show-rank .skm-rank {
+.skm-squeeze-face .card-corner.show-rank .card-rank {
   clip-path: none;
 }
 
-.skm-suit.on,
-.skm-pip.on {
+.skm-squeeze-face .card-suit.on,
+.skm-squeeze-face .card-pip.on {
   visibility: visible;
   opacity: 1;
-}
-
-.skm-rank {
-  font-size: clamp(1.4rem, 5vw, 1.85rem);
-  font-weight: 800;
-}
-
-.skm-suit {
-  font-size: clamp(1.2rem, 4.5vw, 1.55rem);
-}
-
-.skm-pip {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-size: clamp(2.8rem, 11vw, 4rem);
-}
-
-.skm-squeeze-card.red {
-  color: #dc2626;
-}
-
-.skm-squeeze-card.black {
-  color: #1e293b;
 }
 
 .skm-suit-band {
@@ -115,7 +63,7 @@
   position: absolute;
   inset: 0;
   z-index: 4;
-  border-radius: 12px;
+  border-radius: 10px;
   cursor: grab;
   touch-action: none;
   will-change: transform;
@@ -132,7 +80,7 @@
   width: 100%;
   height: 100%;
   display: block;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .skm-line-meter {
@@ -177,11 +125,6 @@
 }
 
 @media (min-width: 720px) {
-  .skm-squeeze-card {
-    width: 210px;
-    height: 294px;
-  }
-
   .skm-squeeze-stack {
     width: 250px;
     height: 320px;

@@ -556,14 +556,12 @@
   background: rgba(0, 0, 0, 0.18);
 }
 
-.seat-hand[data-count='4'] .seat-card,
-.seat-hand[data-count='4'] .card-face,
-.seat-hand[data-count='5'] .seat-card,
-.seat-hand[data-count='5'] .card-face {
-  min-width: clamp(20px, 2.8vmin, 34px) !important;
-  width: clamp(20px, 2.8vmin, 34px);
-  height: clamp(28px, 4vmin, 46px) !important;
+.seat-hand .seat-card,
+.seat-hand .card-face.card-seat {
+  position: relative;
+  flex: 0 0 auto;
   margin-left: -2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .seat-hand[data-count='4'] .seat-card:first-child,
@@ -571,26 +569,6 @@
 .seat-hand[data-count='5'] .seat-card:first-child,
 .seat-hand[data-count='5'] .card-face:first-child {
   margin-left: 0;
-}
-
-.seat-hand .seat-card,
-.seat-hand .card-face {
-  position: relative;
-  flex: 0 0 auto;
-  min-width: clamp(24px, 3.4vmin, 40px) !important;
-  width: clamp(24px, 3.4vmin, 40px);
-  height: clamp(34px, 4.8vmin, 54px) !important;
-  padding: 2px 3px !important;
-  font-size: clamp(0.55rem, 1.2vmin, 0.72rem);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-}
-
-.seat-hand .card-rank {
-  font-size: 0.64rem;
-}
-
-.seat-hand .card-suit {
-  font-size: 0.72rem;
 }
 
 .seat-hand-label {
@@ -686,38 +664,6 @@
   font-weight: 600;
 }
 
-.card-face {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 42px;
-  height: 56px;
-  padding: 4px 6px;
-  border-radius: 7px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  font-weight: 700;
-  line-height: 1.05;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-}
-
-.card-face.red {
-  color: #dc2626;
-}
-
-.card-face.black {
-  color: #1e293b;
-}
-
-.card-rank {
-  font-size: 0.95rem;
-}
-
-.card-suit {
-  font-size: 1.05rem;
-}
-
 @media (max-width: 640px) {
   .table-surface {
     inset: 14% 10%;
@@ -781,14 +727,8 @@
   }
 
   .seat-hand .seat-card,
-  .seat-hand .card-face,
-  .seat-hand[data-count='4'] .seat-card,
-  .seat-hand[data-count='4'] .card-face,
-  .seat-hand[data-count='5'] .seat-card,
-  .seat-hand[data-count='5'] .card-face {
-    min-width: clamp(18px, 5.5vw, 30px) !important;
-    width: clamp(18px, 5.5vw, 30px);
-    height: clamp(26px, 8vw, 42px) !important;
+  .seat-hand .card-face {
+    margin-left: -2px;
   }
 
   .table-controls {
@@ -815,9 +755,7 @@
 
   .seat-hand .seat-card,
   .seat-hand .card-face {
-    min-width: 22px !important;
-    width: 22px;
-    height: 30px !important;
+    margin-left: -1px;
   }
 
   .seat-avatar {

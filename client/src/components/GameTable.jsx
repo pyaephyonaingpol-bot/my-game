@@ -320,7 +320,7 @@ export function GameTable({
             </div>
           )}
 
-          {inPlay && !showdownActive && naturalRound && (
+          {inPlay && !showdownActive && naturalRound && myCardsPeeked && (
             <div className="table-natural-banner">
               Natural round — Auto 8/9 stands · no third card
             </div>
@@ -458,7 +458,9 @@ export function GameTable({
                 isBankSeat ? 'bank-seat' : '',
                 atShowdown ? 'showdown-seat' : '',
                 vsResult === 'win' ? 'won-vs-bank' : '',
-                handInfo?.natural || (isMySeat && room.myHand?.natural) ? 'natural-seat' : '',
+                handInfo?.natural || (isMySeat && room.myHand?.natural && myCardsPeeked)
+                  ? 'natural-seat'
+                  : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -506,7 +508,7 @@ export function GameTable({
                         <CardFace
                           key={`${slot.seatIndex}-${i}-${actualCard}`}
                           card={actualCard}
-                          className={`seat-card ${atShowdown ? 'reveal-card' : ''}`}
+                          className={`seat-card card-seat ${atShowdown ? 'reveal-card' : ''}`}
                           style={atShowdown ? { animationDelay: `${i * 60}ms` } : undefined}
                         />
                       );
@@ -514,7 +516,7 @@ export function GameTable({
                     return (
                       <CardBack
                         key={`${slot.seatIndex}-${i}-back`}
-                        className="seat-card"
+                        className="seat-card card-seat"
                         onClick={
                           canOpenSqueeze
                             ? (e) => {
@@ -606,7 +608,7 @@ export function GameTable({
                     </div>
                   )}
 
-                {decision && decision !== 'pending' && inPlay && (
+                {decision && decision !== 'pending' && inPlay && (!isMySeat || myCardsPeeked) && (
                   <div className="seat-decision">
                     {decision === 'hit'
                       ? 'Hit'
@@ -706,7 +708,7 @@ export function GameTable({
           <span className="muted-inline">Waiting on {room.pendingDecisions} player(s)…</span>
         )}
 
-        {naturalRound && roundPhase === 'ready' && (
+        {naturalRound && roundPhase === 'ready' && myCardsPeeked && (
           <span className="hand-label-inline natural-inline">Natural round ready to settle</span>
         )}
 
@@ -736,14 +738,13 @@ export function GameTable({
         canHit={canHit}
         canStay={canStay}
         onHit={onHit}
-        onStay={() => {
-          onStay();
-          setSqueezeOpen(false);
-        }}
-        handPoints={room.myHand?.points}
+        onStay={onStay}
+        handPoints={myCardsPeeked ? room.myHand?.points : undefined}
+        handLabel={myCardsPeeked ? room.myHand?.label : undefined}
         autoShan={Boolean(room.myHand?.autoShan)}
+        myDecision={room.myDecision}
         naturalLabel={
-          room.myHand?.autoShan
+          myCardsPeeked && room.myHand?.autoShan
             ? `Natural ${room.myHand.points} — auto stand · no 3rd card`
             : null
         }

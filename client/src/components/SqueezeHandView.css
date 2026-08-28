@@ -23,30 +23,6 @@
   transform: rotate(5deg);
 }
 
-.skm-modal-face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: min(40vw, 188px);
-  height: min(56vw, 262px);
-  padding: 14px;
-  border-radius: 12px;
-  background: #fff;
-  border: 1px solid #cbd5e1;
-  font-weight: 800;
-  line-height: 1.05;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
-}
-
-.skm-modal-face.compact {
-  width: min(28vw, 120px);
-  height: min(40vw, 168px);
-  padding: 8px;
-  font-size: 0.85rem;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-}
-
 .skm-hand-view.is-triple {
   width: min(82vw, 400px);
   height: min(68vw, 320px);
@@ -71,30 +47,9 @@
   white-space: nowrap;
 }
 
-.skm-modal-face .card-rank {
-  font-size: clamp(1.35rem, 4.5vw, 1.75rem);
-}
-
-.skm-modal-face .card-suit {
-  font-size: clamp(1.2rem, 4vw, 1.5rem);
-}
-
-.skm-modal-face.compact .card-rank {
-  font-size: 1rem;
-}
-
-.skm-modal-face.compact .card-suit {
-  font-size: 1.1rem;
-}
-
-@media (min-width: 720px) {
-  .skm-modal-face {
-    width: 188px;
-    height: 262px;
-  }
-
-  .skm-modal-face.compact {
-    width: 118px;
-    height: 164px;
-  }
+.skm-hand-result-cards {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
 }
