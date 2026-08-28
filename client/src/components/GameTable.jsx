@@ -149,7 +149,7 @@ export function GameTable({
     }
   }, [roundPhase, clearDealTimers]);
 
-  // Auto-open immersive scratch overlay once cards are on the seat.
+  // Hint pulse once per deal — player opens squeeze peek manually (no forced modal).
   useEffect(() => {
     if (!peekEnabled || !inPlay) return;
     if (!myHandCards.length || myCardsPeeked) return;
@@ -158,20 +158,25 @@ export function GameTable({
     const signature = `${mySeatIndex}:${myHandCards.join(',')}`;
     if (!signature || peekPromptedFor.current === signature) return;
     peekPromptedFor.current = signature;
-    const timer = setTimeout(() => setPeekOverlayOpen(true), 420);
-    return () => clearTimeout(timer);
   }, [peekEnabled, inPlay, myHandCards, myCardsPeeked, mySeatIndex, flyingCards]);
 
   useEffect(() => {
     if (mySeatIndex == null || !room.myHand?.cards?.length || !inPlay) return;
+    if (peekEnabled && !myCardsPeeked) {
+      setSeatCards((prev) => ({
+        ...prev,
+        [mySeatIndex]: Array(Math.min(room.myHand.cards.length, maxCards)).fill('back'),
+      }));
+      return;
+    }
     setSeatCards((prev) => ({
       ...prev,
       [mySeatIndex]: room.myHand.cards.slice(0, maxCards),
     }));
-  }, [mySeatIndex, room.myHand?.cards, inPlay, maxCards]);
+  }, [mySeatIndex, room.myHand?.cards, inPlay, maxCards, peekEnabled, myCardsPeeked]);
 
   const onDeckPointerDown = (e) => {
-    if (roundPhase !== 'waiting') return;
+    if (roundPhase !== 'waiting' || peekOverlayOpen) return;
     setIsDragging(true);
     dragStart.current = {
       x: e.clientX,
@@ -179,7 +184,11 @@ export function GameTable({
       ox: deckOffset.x,
       oy: deckOffset.y,
     };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
   };
 
   const onDeckPointerMove = (e) => {
@@ -191,8 +200,13 @@ export function GameTable({
   };
 
   const onDeckPointerUp = (e) => {
+    if (!isDragging) return;
     setIsDragging(false);
-    e.currentTarget.releasePointerCapture(e.pointerId);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
   };
 
   const getSeatCards = (seatIndex, playerId) => {
@@ -274,7 +288,7 @@ export function GameTable({
           {inPlay && !showdownActive && peekEnabled && !myCardsPeeked && myHandCards.length > 0 && (
             <div className="table-peek-hint">
               <button type="button" className="peek-open-btn" onClick={() => setPeekOverlayOpen(true)}>
-                Scratch to peek your cards
+                Squeeze to peek your cards
               </button>
               <span className="peek-suit-note">♠ &gt; ♥ &gt; ♦ &gt; ♣</span>
             </div>
@@ -608,7 +622,7 @@ export function GameTable({
                 className="ghost"
                 onClick={() => setPeekOverlayOpen(true)}
               >
-                Open scratch peek
+                Open squeeze peek
               </button>
             )}
             {!canHit && !canStay && room.myDecision && room.myDecision !== 'pending' && (
@@ -674,9 +688,9 @@ export function GameTable({
       <PeekOverlay
         open={peekOverlayOpen && peekEnabled && unrevealedPeekCards.length > 0}
         cards={unrevealedPeekCards.length ? unrevealedPeekCards : myHandCards}
-        title={myHandCards.length > 2 ? 'Scratch your new card' : 'Scratch to peek'}
+        title={myHandCards.length > 2 ? 'Squeeze your new card' : 'Squeeze to peek'}
+        onDismiss={() => setPeekOverlayOpen(false)}
         onComplete={() => {
-          // Mark every currently held card as peeked.
           setPeekedCards((prev) => {
             const next = { ...prev };
             myHandCards.forEach((card, i) => {

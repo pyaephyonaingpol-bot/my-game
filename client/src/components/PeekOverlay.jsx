@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ScratchCard } from './ScratchCard';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SqueezeCard, SqueezeStack } from './SqueezeCard';
 import { parseCard, suitClass } from './cardUtils';
 import './PeekOverlay.css';
 
 /**
- * Full-screen immersive peek: scratch each dealt card one-by-one,
- * then close when all are revealed.
+ * Full-screen Shan Koe Mee peek: squeeze/slide cards to glimpse corners —
+ * no scratch canvas (avoids touch jank and UI freezes).
  */
-export function PeekOverlay({ cards, open, onComplete, title = 'Scratch to peek' }) {
+export function PeekOverlay({
+  cards,
+  open,
+  onComplete,
+  onDismiss,
+  title = 'Squeeze to peek',
+}) {
   const safeCards = useMemo(
     () => (Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : []),
     [cards],
@@ -15,63 +21,62 @@ export function PeekOverlay({ cards, open, onComplete, title = 'Scratch to peek'
   const cardsKey = safeCards.join('|');
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [revealed, setRevealed] = useState({});
+  const [peeked, setPeeked] = useState({});
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+      setClosing(false);
+      return undefined;
+    }
     setActiveIndex(0);
-    setRevealed({});
+    setPeeked({});
     setClosing(false);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return undefined;
   }, [open, cardsKey]);
 
-  const revealedCount = safeCards.reduce(
-    (n, card, i) => n + (revealed[`${i}-${card}`] ? 1 : 0),
+  const peekedCount = safeCards.reduce(
+    (n, card, i) => n + (peeked[`${i}-${card}`] ? 1 : 0),
     0,
   );
-  const allRevealed = safeCards.length > 0 && revealedCount >= safeCards.length;
+  const allPeeked = safeCards.length > 0 && peekedCount >= safeCards.length;
+
+  const finish = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    window.setTimeout(() => {
+      onComplete?.();
+      setClosing(false);
+    }, 420);
+  }, [closing, onComplete]);
 
   useEffect(() => {
-    if (!open || closing || !allRevealed) return undefined;
-    setClosing(true);
-    const timer = window.setTimeout(() => onComplete?.(), 750);
+    if (!open || !allPeeked || closing) return undefined;
+    const timer = window.setTimeout(finish, 600);
     return () => window.clearTimeout(timer);
-  }, [open, closing, allRevealed, onComplete]);
+  }, [open, allPeeked, closing, finish]);
+
+  const markPeeked = useCallback(
+    (index, card) => {
+      setPeeked((prev) => {
+        const key = `${index}-${card}`;
+        if (prev[key]) return prev;
+        return { ...prev, [key]: true };
+      });
+    },
+    [],
+  );
+
+  const handleDismiss = () => {
+    onDismiss?.();
+  };
 
   if (!open || safeCards.length === 0) return null;
 
-  const markRevealed = (index, card) => {
-    setRevealed((prev) => {
-      const key = `${index}-${card}`;
-      if (prev[key]) return prev;
-      const next = { ...prev, [key]: true };
-
-      let advance = -1;
-      for (let i = index + 1; i < safeCards.length; i += 1) {
-        if (!next[`${i}-${safeCards[i]}`]) {
-          advance = i;
-          break;
-        }
-      }
-      if (advance < 0) {
-        for (let i = 0; i < index; i += 1) {
-          if (!next[`${i}-${safeCards[i]}`]) {
-            advance = i;
-            break;
-          }
-        }
-      }
-      if (advance >= 0) {
-        window.setTimeout(() => setActiveIndex(advance), 320);
-      }
-      return next;
-    });
-  };
+  const showStack =
+    safeCards.length === 2 &&
+    !peeked[`0-${safeCards[0]}`] &&
+    !peeked[`1-${safeCards[1]}`];
 
   return (
     <div
@@ -80,20 +85,30 @@ export function PeekOverlay({ cards, open, onComplete, title = 'Scratch to peek'
       aria-modal="true"
       aria-label={title}
     >
-      <div className="peek-overlay-scrim" />
+      <button
+        type="button"
+        className="peek-overlay-dismiss"
+        aria-label="Close peek and return to table"
+        onClick={handleDismiss}
+      >
+        ×
+      </button>
+
+      <div className="peek-overlay-scrim" onClick={handleDismiss} aria-hidden="true" />
+
       <div className="peek-overlay-panel">
         <header className="peek-overlay-header">
           <p className="peek-kicker">Private peek</p>
           <h2>{title}</h2>
           <p className="peek-sub">
-            Rub the foil with your finger or mouse. Reveal each card for suspense.
+            Drag a card sideways or lift the corner — just like squeezing at the table.
           </p>
         </header>
 
         <div className="peek-progress" aria-live="polite">
           {safeCards.map((card, i) => {
             const key = `${i}-${card}`;
-            const done = Boolean(revealed[key]);
+            const done = Boolean(peeked[key]);
             const selected = i === activeIndex;
             return (
               <button
@@ -108,7 +123,7 @@ export function PeekOverlay({ cards, open, onComplete, title = 'Scratch to peek'
                   .filter(Boolean)
                   .join(' ')}
                 onClick={() => setActiveIndex(i)}
-                aria-label={done ? `Card ${i + 1} revealed` : `Scratch card ${i + 1}`}
+                aria-label={done ? `Card ${i + 1} peeked` : `Peek card ${i + 1}`}
               >
                 {done ? (
                   <>
@@ -122,54 +137,49 @@ export function PeekOverlay({ cards, open, onComplete, title = 'Scratch to peek'
             );
           })}
           <span className="peek-count">
-            {revealedCount}/{safeCards.length} revealed
+            {peekedCount}/{safeCards.length} peeked
           </span>
         </div>
 
         <div className="peek-stage">
-          {safeCards.map((card, i) => {
-            const key = `${i}-${card}`;
-            const isActive = i === activeIndex;
-            if (!isActive) {
+          {showStack ? (
+            <SqueezeStack
+              cards={safeCards}
+              active={!closing}
+              peekedMap={peeked}
+              onCardPeeked={markPeeked}
+            />
+          ) : (
+            safeCards.map((card, i) => {
+              const key = `${i}-${card}`;
+              const isActive = i === activeIndex;
+              if (!isActive) return null;
               return (
-                <button
-                  key={`side-${key}`}
-                  type="button"
-                  className={`peek-side-card ${revealed[key] ? 'revealed' : ''}`}
-                  onClick={() => setActiveIndex(i)}
-                  aria-label={`Select card ${i + 1}`}
-                >
-                  {revealed[key] ? (
-                    <span className={suitClass(card)}>
-                      {parseCard(card).rank}
-                      {parseCard(card).suit}
-                    </span>
-                  ) : (
-                    <span>{i + 1}</span>
-                  )}
-                </button>
+                <div key={key} className="peek-stage-card active">
+                  <SqueezeCard
+                    card={card}
+                    active={!closing}
+                    alreadyPeeked={Boolean(peeked[key])}
+                    onPeeked={() => markPeeked(i, card)}
+                  />
+                </div>
               );
-            }
-            return (
-              <div key={key} className="peek-stage-card active">
-                <ScratchCard
-                  card={card}
-                  active={isActive && !closing}
-                  alreadyRevealed={Boolean(revealed[key])}
-                  onFullyRevealed={() => markRevealed(i, card)}
-                />
-              </div>
-            );
-          })}
+            })
+          )}
         </div>
 
         <footer className="peek-overlay-footer">
-          {allRevealed || closing ? (
+          {allPeeked || closing ? (
             <p className="peek-footer-msg">Hand ready — returning to table…</p>
           ) : (
-            <p className="peek-footer-msg">
-              Card {activeIndex + 1} of {safeCards.length} — keep scratching the foil
-            </p>
+            <>
+              <p className="peek-footer-msg">
+                Card {Math.min(activeIndex + 1, safeCards.length)} of {safeCards.length} — squeeze to glimpse
+              </p>
+              <button type="button" className="peek-done-btn ghost" onClick={handleDismiss}>
+                Back to table
+              </button>
+            </>
           )}
         </footer>
       </div>
