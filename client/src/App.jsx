@@ -4,6 +4,7 @@ import { GameTable } from './components/GameTable';
 import './App.css';
 
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
+const ROOM_SESSION_KEY = 'roomSession';
 
 const GAME_META = {
   'Shan Koe Mee': { emoji: '🀄', hint: 'vs Bank · Natural 8/9 · Suit ♠>♥>♦>♣ · Tap cards to squeeze' },
@@ -12,28 +13,89 @@ const GAME_META = {
   Ludo: { emoji: '🎲', hint: 'Race to home with 2–4 players' },
 };
 
+function readRoomSession() {
+  try {
+    const raw = localStorage.getItem(ROOM_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeRoomSession(session) {
+  if (session?.roomId) {
+    localStorage.setItem(ROOM_SESSION_KEY, JSON.stringify(session));
+  } else {
+    localStorage.removeItem(ROOM_SESSION_KEY);
+  }
+}
+
 function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [currentRoom, setCurrentRoom] = useState(null);
   const [playerName, setPlayerName] = useState(() => localStorage.getItem('playerName') || '');
   const [error, setError] = useState('');
   const [matchingGame, setMatchingGame] = useState('');
+  const [rejoining, setRejoining] = useState(() => Boolean(readRoomSession()?.roomId));
 
   useEffect(() => {
-    const onConnect = () => setConnected(true);
+    const persistRoomSession = (room) => {
+      writeRoomSession({
+        roomId: room.id,
+        playerName: playerName.trim() || localStorage.getItem('playerName') || '',
+      });
+    };
+
+    const tryRejoin = () => {
+      const session = readRoomSession();
+      if (!session?.roomId) {
+        setRejoining(false);
+        return;
+      }
+      setRejoining(true);
+      socket.emit('room:rejoin', {
+        roomId: session.roomId,
+        playerName: session.playerName || playerName.trim(),
+      });
+    };
+
+    const onConnect = () => {
+      setConnected(true);
+      tryRejoin();
+    };
     const onDisconnect = () => setConnected(false);
     const onCreated = ({ room }) => {
       setCurrentRoom(room);
       setMatchingGame('');
+      setRejoining(false);
+      setError('');
+      persistRoomSession(room);
     };
     const onJoined = ({ room }) => {
       setCurrentRoom(room);
       setMatchingGame('');
+      setRejoining(false);
+      setError('');
+      persistRoomSession(room);
     };
-    const onLeft = () => setCurrentRoom(null);
-    const onState = (room) => setCurrentRoom(room);
+    const onLeft = () => {
+      setCurrentRoom(null);
+      setRejoining(false);
+      writeRoomSession(null);
+    };
+    const onState = (room) => {
+      setCurrentRoom(room);
+      setRejoining(false);
+      setError('');
+      persistRoomSession(room);
+    };
     const onError = ({ message }) => {
       setMatchingGame('');
+      setRejoining(false);
+      if (message?.includes('Could not restore your seat') || message?.includes('Room not found')) {
+        writeRoomSession(null);
+        setCurrentRoom(null);
+      }
       setError(message || 'Something went wrong.');
     };
 
@@ -76,6 +138,7 @@ function App() {
   const leaveRoom = () => {
     if (!socket) return;
     setError('');
+    writeRoomSession(null);
     socket.emit('room:leave');
   };
 
@@ -141,6 +204,10 @@ function App() {
 
           {error && <p className="error">{error}</p>}
 
+          {rejoining && !currentRoom && (
+            <p className="muted">Reconnecting to your table…</p>
+          )}
+
           <h2 className="section-title">Play now</h2>
           <div className="games">
             {GAME_TYPES.map((game) => (
@@ -177,6 +244,7 @@ function App() {
                 <strong>{currentRoom.gameType}</strong>
                 <span className="muted">
                   {currentRoom.name} · {currentRoom.occupancy}/{currentRoom.tableSeats || 5}
+                  {!connected && ' · Reconnecting…'}
                   {isCardGame && roundPhase === 'dealt' && ' · In play'}
                   {isCardGame && roundPhase === 'drawing' && ' · Hit or Stay'}
                   {isCardGame && roundPhase === 'ready' && ' · Showdown'}
