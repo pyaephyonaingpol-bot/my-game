@@ -9,12 +9,21 @@
   transition: transform 220ms ease, box-shadow 220ms ease, opacity 220ms ease;
   opacity: 0.78;
   transform: scale(0.94);
+  --squeeze-lines: 0;
 }
 
 .squeeze-card.is-active {
   opacity: 1;
   transform: scale(1);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.squeeze-card.is-squeezing {
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.62);
+}
+
+.squeeze-card.is-dragging {
+  transition: box-shadow 80ms ease;
 }
 
 .squeeze-card.red {
@@ -25,7 +34,22 @@
   color: #1e293b;
 }
 
+/* Face is fully clipped until squeeze exposes lines */
 .squeeze-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  transition: clip-path 60ms linear;
+}
+
+.squeeze-card.is-peeked .squeeze-face {
+  clip-path: none !important;
+}
+
+.squeeze-face-inner {
   position: absolute;
   inset: 0;
   border-radius: 14px;
@@ -35,7 +59,6 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  overflow: hidden;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
 }
 
@@ -53,6 +76,44 @@
   transform: rotate(180deg);
 }
 
+/* Rank & suit hidden by default — revealed line by line */
+.squeeze-rank,
+.squeeze-suit,
+.squeeze-pip {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* 1 line: only the top edge stroke of the rank peeks through */
+.squeeze-rank.show-edge {
+  visibility: visible;
+  opacity: 1;
+  clip-path: inset(0 0 calc(100% - 11px) 0);
+  filter: contrast(1.15);
+}
+
+.squeeze-corner.show-rank .squeeze-rank {
+  clip-path: none;
+  filter: none;
+}
+
+/* 3 lines: suit symbol */
+.squeeze-suit.show-suit,
+.squeeze-pip.show-suit {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 120ms ease;
+}
+
+.squeeze-pip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(2.4rem, 10vw, 3.6rem);
+  pointer-events: none;
+}
+
 .squeeze-rank {
   font-size: clamp(1.15rem, 4.5vw, 1.55rem);
   font-weight: 800;
@@ -62,42 +123,74 @@
   font-size: clamp(1.05rem, 4vw, 1.4rem);
 }
 
-.squeeze-pip {
+/* 2 lines: suit color band without revealing symbol */
+.squeeze-suit-color-band {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-size: clamp(2.4rem, 10vw, 3.6rem);
-  opacity: 0.92;
+  right: 10px;
+  bottom: 10px;
+  width: 22%;
+  height: calc(var(--squeeze-lines) * 8px);
+  min-height: 10px;
+  max-height: 28px;
+  border-radius: 4px;
+  opacity: 0.88;
+  z-index: 3;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+}
+
+.squeeze-card.red .squeeze-suit-color-band {
+  background: linear-gradient(180deg, #f87171, #dc2626);
+}
+
+.squeeze-card.black .squeeze-suit-color-band {
+  background: linear-gradient(180deg, #475569, #1e293b);
+}
+
+/* Edge guide ticks — visual “lines” along the squeeze window */
+.squeeze-edge-guide {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+  z-index: 4;
   pointer-events: none;
 }
 
-.squeeze-reveal-window {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.35);
+.squeeze-edge-line {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(148, 163, 184, 0.55);
 }
 
+.squeeze-edge-line:nth-child(1) {
+  width: 24px;
+  background: rgba(100, 116, 139, 0.75);
+}
+
+/* Draggable cover sheet */
 .squeeze-cover {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 5;
   border-radius: 14px;
   cursor: grab;
   touch-action: none;
-  transform-origin: 88% 92%;
-  transition: transform 40ms linear;
+  transform-origin: 92% 96%;
+  transition: transform 50ms linear;
   will-change: transform;
+}
+
+.squeeze-cover.is-dragging {
+  transition: none;
+  cursor: grabbing;
 }
 
 .squeeze-cover:active {
   cursor: grabbing;
-}
-
-.squeeze-card.is-lifting .squeeze-cover,
-.squeeze-card.is-sliding .squeeze-cover {
-  transition: none;
 }
 
 .squeeze-back-art {
@@ -117,6 +210,28 @@
   border-radius: 8px;
 }
 
+.squeeze-grip-zone {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 6px;
+}
+
+.squeeze-grip-zone.corner {
+  right: 0;
+  bottom: 0;
+  width: 38%;
+  height: 38%;
+  background: radial-gradient(circle at 88% 92%, rgba(255, 255, 255, 0.14), transparent 62%);
+}
+
+.squeeze-grip-zone.side {
+  left: 0;
+  top: 18%;
+  width: 22%;
+  height: 64%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), transparent);
+}
+
 .squeeze-grip-hint {
   position: absolute;
   left: 50%;
@@ -132,13 +247,43 @@
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.72);
   pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+.squeeze-card.is-squeezing .squeeze-grip-hint {
+  opacity: 0.35;
+}
+
+/* Line progress meter */
+.squeeze-line-meter {
+  position: absolute;
+  left: 50%;
+  bottom: -22px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.squeeze-line-tick {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.35);
+  transition: background 80ms ease, transform 80ms ease;
+}
+
+.squeeze-line-tick.lit {
+  background: #a78bfa;
+  transform: scaleY(1.4);
 }
 
 .squeeze-peeked-badge {
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 4;
+  z-index: 6;
   padding: 3px 8px;
   border-radius: 999px;
   background: rgba(21, 128, 61, 0.92);
@@ -148,6 +293,7 @@
   letter-spacing: 0.05em;
 }
 
+/* Two-card stack layout */
 .squeeze-stack {
   position: relative;
   width: min(52vw, 220px);
@@ -155,19 +301,22 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  padding-bottom: 24px;
 }
 
 .squeeze-stack-bottom {
   position: absolute;
   transform: translate(-18px, 10px) rotate(-4deg);
   z-index: 1;
-  pointer-events: none;
 }
 
 .squeeze-stack-bottom .squeeze-card {
-  pointer-events: auto;
   transform: scale(0.96);
   opacity: 0.92;
+}
+
+.squeeze-stack-bottom .squeeze-card.is-active {
+  transform: scale(0.96);
 }
 
 .squeeze-stack-top {
@@ -178,12 +327,12 @@
 
 .squeeze-stack-hint {
   position: absolute;
-  bottom: -28px;
+  bottom: -4px;
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
   width: max-content;
-  max-width: 240px;
+  max-width: 260px;
   font-size: 0.72rem;
   color: rgba(226, 232, 240, 0.65);
   text-align: center;

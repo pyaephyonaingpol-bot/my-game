@@ -161,6 +161,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.peek-reveal-status {
+  margin: -4px 0 0;
+  min-height: 1.1em;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #c4b5fd;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
 .peek-stage {
   position: relative;
   min-height: min(62vw, 300px);
