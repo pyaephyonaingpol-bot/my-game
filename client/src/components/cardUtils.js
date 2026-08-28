@@ -5,6 +5,9 @@ export function suitClass(cardText) {
 }
 
 export function parseCard(cardText) {
+  if (!cardText || typeof cardText !== 'string') {
+    return { rank: '?', suit: '' };
+  }
   const rank = cardText.replace(/[♠♥♦♣]/g, '');
   const suit = cardText.replace(rank, '');
   return { rank, suit };
