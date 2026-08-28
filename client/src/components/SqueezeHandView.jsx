@@ -1,12 +1,24 @@
 import { CardFace } from './Card';
 import { SqueezeCard } from './SqueezeCard';
-import { isAutoRevealed } from './peekUtils';
+import { isAutoRevealed, peekKey } from './peekUtils';
 import './SqueezeHandView.css';
 
+function isCardPeeked(seatIndex, cardIndex, card, peekedMap) {
+  if (seatIndex == null) return Boolean(peekedMap?.[`${cardIndex}-${card}`]);
+  return Boolean(peekedMap?.[peekKey(seatIndex, cardIndex, card)]);
+}
+
 /**
- * Authentic SKM layout: known cards face-up, only the hidden card is squeezable.
+ * Authentic SKM hand: face-up cards overlap the hidden card you squeeze underneath.
  */
-export function SqueezeHandView({ cards, peekedMap, active, onCardPeeked, revealAll = false }) {
+export function SqueezeHandView({
+  cards,
+  seatIndex,
+  peekedMap,
+  active,
+  onCardPeeked,
+  revealAll = false,
+}) {
   const hand = Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : [];
   if (!hand.length) return null;
 
@@ -14,51 +26,77 @@ export function SqueezeHandView({ cards, peekedMap, active, onCardPeeked, reveal
     (card, i) =>
       !revealAll &&
       !isAutoRevealed(i, hand.length) &&
-      !peekedMap?.[`${i}-${card}`],
+      !isCardPeeked(seatIndex, i, card, peekedMap),
   );
-  const targetIndex = squeezeIndex >= 0 ? squeezeIndex : hand.length - 1;
-  const targetCard = hand[targetIndex];
+
+  const knownCards = hand.filter((card, i) => {
+    if (!revealAll && i === squeezeIndex) return false;
+    return (
+      revealAll ||
+      isAutoRevealed(i, hand.length) ||
+      isCardPeeked(seatIndex, i, card, peekedMap)
+    );
+  });
+
+  const squeezeCard = squeezeIndex >= 0 ? hand[squeezeIndex] : null;
   const showSqueeze =
+    squeezeCard &&
     !revealAll &&
-    !isAutoRevealed(targetIndex, hand.length) &&
-    !peekedMap?.[`${targetIndex}-${targetCard}`];
+    !isCardPeeked(seatIndex, squeezeIndex, squeezeCard, peekedMap);
 
-  return (
-    <div className={`skm-hand-view ${hand.length > 2 ? 'is-triple' : ''}`}>
-      <div className="skm-hand-known">
-        {hand.map((card, i) => {
-          if (i === targetIndex && showSqueeze) return null;
-          const revealed =
-            revealAll ||
-            isAutoRevealed(i, hand.length) ||
-            Boolean(peekedMap?.[`${i}-${card}`]);
-          if (!revealed) return null;
-          return (
-            <CardFace
-              key={`known-${i}-${card}`}
-              card={card}
-              className={`card-modal ${hand.length > 2 ? 'compact' : ''}`}
-            />
-          );
-        })}
-      </div>
-
-      <div className="skm-hand-squeeze">
+  if (hand.length === 1) {
+    return (
+      <div className="skm-hand-view skm-hand-single">
         {showSqueeze ? (
           <SqueezeCard
-            card={targetCard}
+            card={squeezeCard}
             active={active}
             alreadyPeeked={false}
-            preferredMode="corner"
-            onPeeked={() => onCardPeeked?.(targetIndex, targetCard)}
+            onPeeked={() => onCardPeeked?.(squeezeIndex, squeezeCard)}
           />
         ) : (
-          <CardFace card={targetCard} className="card-modal" />
+          <CardFace card={hand[0]} size="squeeze" />
         )}
       </div>
+    );
+  }
 
-      {hand.length === 2 && showSqueeze && (
-        <p className="skm-hand-caption">Squeeze the covered card</p>
+  return (
+    <div className={`skm-hand-view ${hand.length > 2 ? 'is-triple' : 'is-pair'}`}>
+      <div className="skm-hand-stack">
+        {knownCards.map((card, i) => (
+          <div
+            key={`known-${i}-${card}`}
+            className="skm-stack-known"
+            style={{ '--stack-i': i }}
+          >
+            <CardFace
+              card={card}
+              size={hand.length > 2 ? 'modal' : 'squeeze'}
+              className={hand.length > 2 ? 'compact' : ''}
+            />
+          </div>
+        ))}
+
+        <div className="skm-stack-squeeze">
+          {showSqueeze ? (
+            <SqueezeCard
+              card={squeezeCard}
+              active={active}
+              alreadyPeeked={false}
+              preferredMode="corner"
+              onPeeked={() => onCardPeeked?.(squeezeIndex, squeezeCard)}
+            />
+          ) : (
+            <CardFace card={hand[hand.length - 1]} size="squeeze" />
+          )}
+        </div>
+      </div>
+
+      {showSqueeze && (
+        <p className="skm-hand-caption">
+          Lift the bottom-right corner slowly to peek
+        </p>
       )}
     </div>
   );

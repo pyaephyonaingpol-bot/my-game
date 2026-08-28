@@ -8,7 +8,7 @@ import './SqueezeModal.css';
 const RESULT_DWELL_MS = 2800;
 
 /**
- * Full-screen Shan Koe Mee peek — first card face-up, squeeze the second, Hit/Stay inline.
+ * Full-screen Shan Koe Mee peek — first card face-up, squeeze the hidden card, Hit/Stay inline.
  */
 export function SqueezeModal({
   cards,
@@ -37,21 +37,11 @@ export function SqueezeModal({
   const [phase, setPhase] = useState('peek');
   const resultTimer = useRef(0);
 
-  const modalPeeked = useMemo(() => {
-    const map = {};
-    safeCards.forEach((card, i) => {
-      if (peekedMap?.[`${i}-${card}`] || peekedMap?.[peekKey(seatIndex, i, card)]) {
-        map[`${i}-${card}`] = true;
-      }
-    });
-    return map;
-  }, [safeCards, seatIndex, peekedMap]);
-
   const seatPeeked = useMemo(() => {
     const map = {};
     if (seatIndex == null) return map;
     safeCards.forEach((card, i) => {
-      if (peekedMap?.[peekKey(seatIndex, i, card)] || peekedMap?.[`${i}-${card}`]) {
+      if (peekedMap?.[peekKey(seatIndex, i, card)]) {
         map[peekKey(seatIndex, i, card)] = true;
       }
     });
@@ -122,13 +112,20 @@ export function SqueezeModal({
     enterResult();
   };
 
-  if (!open || !safeCards.length) return null;
+  if (!open || !safeCards.length || seatIndex == null) return null;
 
   const resultMessage = revealNatural
     ? `Natural ${handPoints ?? ''} — auto stand`
     : handLabel
       ? `${handLabel} · ${handPoints ?? '—'} pts`
       : `Your score: ${handPoints ?? '—'}`;
+
+  const hintText = (() => {
+    if (myDecision === 'hit' && safeCards.length < 3) return 'Drawing your third card…';
+    if (revealNatural) return `Natural ${handPoints ?? ''} — stand automatically`;
+    if (fullyPeeked) return `Your score: ${handPoints ?? '—'}`;
+    return 'Drag the corner to reveal suit, then rank';
+  })();
 
   const modal = (
     <div className="squeeze-modal" role="dialog" aria-modal="true" aria-label="Your hand">
@@ -161,7 +158,7 @@ export function SqueezeModal({
           <>
             <div className="skm-hand-result-cards">
               {safeCards.map((card, i) => (
-                <CardFace key={`result-${i}-${card}`} card={card} className="card-modal" />
+                <CardFace key={`result-${i}-${card}`} card={card} size="modal" />
               ))}
             </div>
             <p className="squeeze-modal-hint squeeze-modal-result-msg" aria-live="polite">
@@ -177,20 +174,15 @@ export function SqueezeModal({
             <div className="squeeze-modal-stage">
               <SqueezeHandView
                 cards={safeCards}
-                peekedMap={modalPeeked}
+                seatIndex={seatIndex}
+                peekedMap={seatPeeked}
                 active
                 onCardPeeked={(i, card) => onCardPeeked?.(i, card)}
               />
             </div>
 
             <p className="squeeze-modal-hint" aria-live="polite">
-              {myDecision === 'hit' && safeCards.length < 3
-                ? 'Drawing your third card…'
-                : revealNatural
-                  ? `Natural ${handPoints ?? ''} — stand automatically`
-                  : fullyPeeked
-                    ? `Your score: ${handPoints ?? '—'}`
-                    : 'Drag the corner to peek'}
+              {hintText}
             </p>
 
             {showActions && (
