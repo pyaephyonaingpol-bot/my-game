@@ -1,20 +1,25 @@
 .squeeze-modal {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: squeeze-modal-in 200ms ease-out;
+  pointer-events: auto;
 }
 
 .squeeze-modal.is-closing {
-  animation: squeeze-modal-out 320ms ease-in forwards;
+  opacity: 0;
+  transition: opacity 280ms ease-in;
 }
 
 .squeeze-modal-scrim {
   position: absolute;
   inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
   background: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -34,6 +39,7 @@
   font-size: 1.6rem;
   line-height: 1;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .squeeze-modal-close:hover {
@@ -48,6 +54,7 @@
   align-items: center;
   gap: 20px;
   padding: 24px 16px;
+  pointer-events: auto;
 }
 
 .squeeze-modal-stage {
@@ -56,6 +63,7 @@
   justify-content: center;
   min-height: min(68vw, 320px);
   touch-action: none;
+  pointer-events: auto;
 }
 
 .squeeze-modal-hint {
@@ -65,19 +73,4 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.55);
-}
-
-@keyframes squeeze-modal-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes squeeze-modal-out {
-  to {
-    opacity: 0;
-  }
 }
