@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { socket } from '../socket';
 import { CardBack, CardFace } from './Card';
 import { SqueezeModal } from './SqueezeModal';
+import { isAutoRevealed, isHandFullyPeeked, peekKey } from './peekUtils';
 import './GameTable.css';
 
 const TABLE_SEAT_COUNT = 5;
@@ -66,26 +67,32 @@ export function GameTable({
   const inPlay = roundPhase === 'drawing' || roundPhase === 'ready' || roundPhase === 'dealt';
   const naturalRound = Boolean(room.naturalRound);
   const myHandCards = Array.isArray(room.myHand?.cards) ? room.myHand.cards : [];
-  const peekKeys = myHandCards.map((card, i) => `${mySeatIndex}-${i}-${card}`);
-  const myCardsPeeked =
-    myHandCards.length > 0 && peekKeys.every((key) => peekedCards[key]);
-  const modalPeeked = useMemo(() => {
-    const map = {};
-    myHandCards.forEach((card, i) => {
-      if (peekedCards[`${mySeatIndex}-${i}-${card}`]) {
-        map[`${i}-${card}`] = true;
-      }
-    });
-    return map;
-  }, [myHandCards, mySeatIndex, peekedCards]);
+  const myCardsPeeked = isHandFullyPeeked(mySeatIndex, myHandCards, peekedCards);
 
   const markCardPeeked = useCallback(
     (seatIndex, cardIndex, card) => {
-      const key = `${seatIndex}-${cardIndex}-${card}`;
+      const key = peekKey(seatIndex, cardIndex, card);
       setPeekedCards((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
     },
     [],
   );
+
+  // First card is face-up by default in Shan Koe Mee.
+  useEffect(() => {
+    if (!peekEnabled || mySeatIndex == null || !myHandCards.length) return;
+    setPeekedCards((prev) => {
+      let next = null;
+      myHandCards.forEach((card, i) => {
+        if (!isAutoRevealed(i, myHandCards.length)) return;
+        const key = peekKey(mySeatIndex, i, card);
+        if (!prev[key]) {
+          if (!next) next = { ...prev };
+          next[key] = true;
+        }
+      });
+      return next || prev;
+    });
+  }, [peekEnabled, mySeatIndex, myHandCards]);
 
   const openSqueeze = useCallback(() => {
     if (!peekEnabled || myCardsPeeked || !myHandCards.length) return;
@@ -191,18 +198,23 @@ export function GameTable({
 
   useEffect(() => {
     if (mySeatIndex == null || !room.myHand?.cards?.length || !inPlay) return;
+    const hand = room.myHand.cards.slice(0, maxCards);
     if (peekEnabled && !myCardsPeeked) {
       setSeatCards((prev) => ({
         ...prev,
-        [mySeatIndex]: Array(Math.min(room.myHand.cards.length, maxCards)).fill('back'),
+        [mySeatIndex]: hand.map((card, i) =>
+          isAutoRevealed(i, hand.length) || peekedCards[peekKey(mySeatIndex, i, card)]
+            ? card
+            : 'back',
+        ),
       }));
       return;
     }
     setSeatCards((prev) => ({
       ...prev,
-      [mySeatIndex]: room.myHand.cards.slice(0, maxCards),
+      [mySeatIndex]: hand,
     }));
-  }, [mySeatIndex, room.myHand?.cards, inPlay, maxCards, peekEnabled, myCardsPeeked]);
+  }, [mySeatIndex, room.myHand?.cards, inPlay, maxCards, peekEnabled, myCardsPeeked, peekedCards]);
 
   const onDeckPointerDown = (e) => {
     if (roundPhase !== 'waiting' || squeezeOpen) return;
@@ -480,12 +492,14 @@ export function GameTable({
                       isMySeat && myHandCards[i] && myHandCards[i] !== 'back'
                         ? myHandCards[i]
                         : card;
-                    const peekKey = `${slot.seatIndex}-${i}-${actualCard}`;
+                    const peekKeyVal = peekKey(slot.seatIndex, i, actualCard);
+                    const autoFace = usePeek && isAutoRevealed(i, myHandCards.length);
                     const showFace =
                       atShowdown ||
+                      autoFace ||
                       (displayFaceUp &&
                         actualCard !== 'back' &&
-                        (!usePeek || Boolean(peekedCards[peekKey])));
+                        (!usePeek || Boolean(peekedCards[peekKeyVal])));
 
                     if (showFace && actualCard !== 'back') {
                       return (
@@ -620,7 +634,7 @@ export function GameTable({
           </button>
         )}
 
-        {allowsHit && roundPhase === 'drawing' && (
+        {allowsHit && roundPhase === 'drawing' && !squeezeOpen && (
           <div className="action-row">
             <button
               type="button"
@@ -711,13 +725,28 @@ export function GameTable({
       <SqueezeModal
         open={Boolean(squeezeOpen && peekEnabled && myHandCards.length > 0)}
         cards={myHandCards}
-        peekedMap={modalPeeked}
+        seatIndex={mySeatIndex}
+        peekedMap={peekedCards}
         onDismiss={() => setSqueezeOpen(false)}
         onCardPeeked={(i, card) => {
           if (mySeatIndex == null) return;
           markCardPeeked(mySeatIndex, i, card);
         }}
-        onComplete={() => setSqueezeOpen(false)}
+        showActions={allowsHit && roundPhase === 'drawing'}
+        canHit={canHit}
+        canStay={canStay}
+        onHit={onHit}
+        onStay={() => {
+          onStay();
+          setSqueezeOpen(false);
+        }}
+        handPoints={room.myHand?.points}
+        autoShan={Boolean(room.myHand?.autoShan)}
+        naturalLabel={
+          room.myHand?.autoShan
+            ? `Natural ${room.myHand.points} — auto stand · no 3rd card`
+            : null
+        }
       />
     </div>
   );
