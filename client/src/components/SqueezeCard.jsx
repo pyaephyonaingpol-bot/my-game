@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CardBack, CardFace } from './Card';
+import { CardBack } from './Card';
 import { parseCard, suitClass } from './cardUtils';
+import './Card.css';
 import {
   FULL_PEEK_LINES,
   coverTransform,
@@ -138,15 +139,18 @@ export function SqueezeCard({
         .join(' ')}
       data-lines={peeked ? FULL_PEEK_LINES : lines}
     >
-      <div className="skm-squeeze-face" style={{ clipPath: peeked ? undefined : clip }}>
-        <span className={`skm-corner tl ${showRank ? 'show-rank' : ''}`}>
-          <span className={`skm-rank ${showEdge ? 'edge' : ''}`}>{rank}</span>
-          <span className={`skm-suit ${showSuit ? 'on' : ''}`}>{suit}</span>
+      <div
+        className={`skm-squeeze-face card-face card-squeeze ${suitClass(card)}`}
+        style={{ clipPath: peeked ? undefined : clip }}
+      >
+        <span className={`card-corner card-corner-tl ${showRank ? 'show-rank' : ''}`}>
+          <span className={`card-rank ${showEdge ? 'edge' : ''}`}>{rank}</span>
+          <span className={`card-suit ${showSuit ? 'on' : ''}`}>{suit}</span>
         </span>
-        <span className={`skm-pip ${showSuit ? 'on' : ''}`}>{suit}</span>
-        <span className={`skm-corner br ${showRank ? 'show-rank' : ''}`}>
-          <span className={`skm-rank ${showEdge ? 'edge' : ''}`}>{rank}</span>
-          <span className={`skm-suit ${showSuit ? 'on' : ''}`}>{suit}</span>
+        <span className={`card-pip ${showSuit ? 'on' : ''}`}>{suit}</span>
+        <span className={`card-corner card-corner-br ${showRank ? 'show-rank' : ''}`}>
+          <span className={`card-rank ${showEdge ? 'edge' : ''}`}>{rank}</span>
+          <span className={`card-suit ${showSuit ? 'on' : ''}`}>{suit}</span>
         </span>
         {showSuitColor && !showSuit && <div className="skm-suit-band" />}
       </div>
