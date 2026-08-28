@@ -5,6 +5,10 @@ const SOCKET_URL =
 
 export const socket = io(SOCKET_URL, {
   transports: ['websocket', 'polling'],
+  reconnection: true,
+  reconnectionAttempts: Infinity,
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 5000,
 });
 
 export { SOCKET_URL };
