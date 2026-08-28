@@ -6,7 +6,7 @@ import './App.css';
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
 
 const GAME_META = {
-  'Shan Koe Mee': { emoji: '🀄', hint: 'vs Bank · Natural 8/9 · Suit ♠>♥>♦>♣ · Squeeze to peek' },
+  'Shan Koe Mee': { emoji: '🀄', hint: 'vs Bank · Natural 8/9 · Suit ♠>♥>♦>♣ · Tap or drag to peek' },
   'Koe Mee': { emoji: '🎴', hint: '3-card showdown — 9 is highest' },
   Poker: { emoji: '♠', hint: '5-card poker · 5 seats' },
   Ludo: { emoji: '🎲', hint: 'Race to home with 2–4 players' },

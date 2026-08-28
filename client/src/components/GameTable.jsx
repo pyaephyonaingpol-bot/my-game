@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { socket } from '../socket';
 import { CardBack, CardFace } from './Card';
-import { PeekOverlay } from './PeekOverlay';
+import { PeekableCard } from './PeekableCard';
 import './GameTable.css';
 
 const TABLE_SEAT_COUNT = 5;
@@ -46,12 +46,10 @@ export function GameTable({
   const [deckOffset, setDeckOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [peekedCards, setPeekedCards] = useState({});
-  const [peekOverlayOpen, setPeekOverlayOpen] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
   const dealTimers = useRef([]);
   const tableRef = useRef(null);
   const dealSeq = useRef(0);
-  const peekPromptedFor = useRef('');
 
   const roundPhase = room.roundPhase || 'waiting';
   const allowsHit = Boolean(room.rules?.allowsHit || room.allowsHit);
@@ -69,8 +67,12 @@ export function GameTable({
   const peekKeys = myHandCards.map((card, i) => `${mySeatIndex}-${i}-${card}`);
   const myCardsPeeked =
     myHandCards.length > 0 && peekKeys.every((key) => peekedCards[key]);
-  const unrevealedPeekCards = myHandCards.filter(
-    (card, i) => !peekedCards[`${mySeatIndex}-${i}-${card}`],
+  const markCardPeeked = useCallback(
+    (seatIndex, cardIndex, card) => {
+      const key = `${seatIndex}-${cardIndex}-${card}`;
+      setPeekedCards((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+    },
+    [],
   );
 
   const clearDealTimers = useCallback(() => {
@@ -144,21 +146,8 @@ export function GameTable({
       setFlyingCards([]);
       setDeckOffset({ x: 0, y: 0 });
       setPeekedCards({});
-      setPeekOverlayOpen(false);
-      peekPromptedFor.current = '';
     }
   }, [roundPhase, clearDealTimers]);
-
-  // Hint pulse once per deal — player opens squeeze peek manually (no forced modal).
-  useEffect(() => {
-    if (!peekEnabled || !inPlay) return;
-    if (!myHandCards.length || myCardsPeeked) return;
-    if (flyingCards.some((f) => f.isMine)) return;
-
-    const signature = `${mySeatIndex}:${myHandCards.join(',')}`;
-    if (!signature || peekPromptedFor.current === signature) return;
-    peekPromptedFor.current = signature;
-  }, [peekEnabled, inPlay, myHandCards, myCardsPeeked, mySeatIndex, flyingCards]);
 
   useEffect(() => {
     if (mySeatIndex == null || !room.myHand?.cards?.length || !inPlay) return;
@@ -176,7 +165,7 @@ export function GameTable({
   }, [mySeatIndex, room.myHand?.cards, inPlay, maxCards, peekEnabled, myCardsPeeked]);
 
   const onDeckPointerDown = (e) => {
-    if (roundPhase !== 'waiting' || peekOverlayOpen) return;
+    if (roundPhase !== 'waiting') return;
     setIsDragging(true);
     dragStart.current = {
       x: e.clientX,
@@ -282,15 +271,6 @@ export function GameTable({
           {inPlay && !showdownActive && naturalRound && (
             <div className="table-natural-banner">
               Natural round — Auto 8/9 stands · no third card
-            </div>
-          )}
-
-          {inPlay && !showdownActive && peekEnabled && !myCardsPeeked && myHandCards.length > 0 && (
-            <div className="table-peek-hint">
-              <button type="button" className="peek-open-btn" onClick={() => setPeekOverlayOpen(true)}>
-                Squeeze to peek your cards
-              </button>
-              <span className="peek-suit-note">♠ &gt; ♥ &gt; ♦ &gt; ♣</span>
             </div>
           )}
 
@@ -409,12 +389,7 @@ export function GameTable({
               : null;
           const isMySeat = slot.playerId === socketId;
           const usePeek =
-            peekEnabled &&
-            isMySeat &&
-            inPlay &&
-            !atShowdown &&
-            displayCards.length > 0 &&
-            displayCards[0] !== 'back';
+            peekEnabled && isMySeat && inPlay && !atShowdown && myHandCards.length > 0;
 
           return (
             <div
@@ -440,37 +415,37 @@ export function GameTable({
                 <div
                   className={`seat-hand ${atShowdown ? 'revealed' : ''} ${usePeek && !myCardsPeeked ? 'awaiting-peek' : ''}`}
                   data-count={displayCards.length}
-                  onClick={
-                    usePeek && !myCardsPeeked
-                      ? () => setPeekOverlayOpen(true)
-                      : undefined
-                  }
-                  role={usePeek && !myCardsPeeked ? 'button' : undefined}
-                  tabIndex={usePeek && !myCardsPeeked ? 0 : undefined}
-                  onKeyDown={
-                    usePeek && !myCardsPeeked
-                      ? (e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setPeekOverlayOpen(true);
-                          }
-                        }
-                      : undefined
-                  }
                 >
                   {displayCards.map((card, i) => {
-                    const peekKey = `${slot.seatIndex}-${i}-${card}`;
+                    const actualCard =
+                      isMySeat && myHandCards[i] && myHandCards[i] !== 'back'
+                        ? myHandCards[i]
+                        : card;
+                    const peekKey = `${slot.seatIndex}-${i}-${actualCard}`;
+                    const isPeekable =
+                      usePeek && actualCard !== 'back' && !peekedCards[peekKey];
                     const showFace =
                       atShowdown ||
                       (displayFaceUp &&
-                        card !== 'back' &&
+                        actualCard !== 'back' &&
                         (!usePeek || Boolean(peekedCards[peekKey])));
 
-                    if (showFace && card !== 'back') {
+                    if (isPeekable) {
+                      return (
+                        <PeekableCard
+                          key={`${slot.seatIndex}-${i}-${actualCard}`}
+                          card={actualCard}
+                          className="seat-card"
+                          onPeeked={() => markCardPeeked(slot.seatIndex, i, actualCard)}
+                        />
+                      );
+                    }
+
+                    if (showFace && actualCard !== 'back') {
                       return (
                         <CardFace
-                          key={`${slot.seatIndex}-${i}-${card}`}
-                          card={card}
+                          key={`${slot.seatIndex}-${i}-${actualCard}`}
+                          card={actualCard}
                           className={`seat-card ${atShowdown ? 'reveal-card' : ''}`}
                           style={atShowdown ? { animationDelay: `${i * 60}ms` } : undefined}
                         />
@@ -617,13 +592,7 @@ export function GameTable({
               <span className="hand-label-inline">Your score: {room.myHand.points}</span>
             )}
             {peekEnabled && !myCardsPeeked && myHandCards.length > 0 && (
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => setPeekOverlayOpen(true)}
-              >
-                Open squeeze peek
-              </button>
+              <span className="muted-inline">Tap or drag your cards to peek</span>
             )}
             {!canHit && !canStay && room.myDecision && room.myDecision !== 'pending' && (
               <span className="muted-inline">
@@ -685,22 +654,6 @@ export function GameTable({
         )}
       </div>
 
-      <PeekOverlay
-        open={peekOverlayOpen && peekEnabled && unrevealedPeekCards.length > 0}
-        cards={unrevealedPeekCards.length ? unrevealedPeekCards : myHandCards}
-        title={myHandCards.length > 2 ? 'Squeeze your new card' : 'Squeeze to peek'}
-        onDismiss={() => setPeekOverlayOpen(false)}
-        onComplete={() => {
-          setPeekedCards((prev) => {
-            const next = { ...prev };
-            myHandCards.forEach((card, i) => {
-              next[`${mySeatIndex}-${i}-${card}`] = true;
-            });
-            return next;
-          });
-          setPeekOverlayOpen(false);
-        }}
-      />
     </div>
   );
 }
