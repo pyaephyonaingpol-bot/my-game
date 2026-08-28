@@ -74,3 +74,57 @@
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.55);
 }
+
+.squeeze-modal-scrim.is-static {
+  cursor: default;
+  pointer-events: none;
+}
+
+.squeeze-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  width: min(100%, 420px);
+  pointer-events: auto;
+}
+
+.squeeze-action {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 20px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  min-width: 140px;
+}
+
+.squeeze-action.primary {
+  background: linear-gradient(145deg, #6d4aff, #5b2fb0);
+  color: #f5f3ff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.squeeze-action.primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.squeeze-action.ghost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.squeeze-action.ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.squeeze-modal-natural {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #86efac;
+  text-align: center;
+}

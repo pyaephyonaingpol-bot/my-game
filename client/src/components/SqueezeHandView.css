@@ -1,0 +1,100 @@
+.skm-hand-view {
+  position: relative;
+  width: min(78vw, 360px);
+  height: min(66vw, 310px);
+  margin: 0 auto;
+}
+
+.skm-hand-known {
+  position: absolute;
+  left: 4%;
+  bottom: 8%;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  transform: rotate(-7deg);
+}
+
+.skm-hand-squeeze {
+  position: absolute;
+  right: 2%;
+  top: 4%;
+  z-index: 2;
+  transform: rotate(5deg);
+}
+
+.skm-modal-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(40vw, 188px);
+  height: min(56vw, 262px);
+  padding: 14px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  font-weight: 800;
+  line-height: 1.05;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
+}
+
+.skm-modal-face.compact {
+  width: min(28vw, 120px);
+  height: min(40vw, 168px);
+  padding: 8px;
+  font-size: 0.85rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.skm-hand-view.is-triple {
+  width: min(82vw, 400px);
+  height: min(68vw, 320px);
+}
+
+.skm-hand-view.is-triple .skm-hand-known {
+  left: 2%;
+  bottom: 12%;
+  flex-direction: row;
+}
+
+.skm-hand-caption {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+}
+
+.skm-modal-face .card-rank {
+  font-size: clamp(1.35rem, 4.5vw, 1.75rem);
+}
+
+.skm-modal-face .card-suit {
+  font-size: clamp(1.2rem, 4vw, 1.5rem);
+}
+
+.skm-modal-face.compact .card-rank {
+  font-size: 1rem;
+}
+
+.skm-modal-face.compact .card-suit {
+  font-size: 1.1rem;
+}
+
+@media (min-width: 720px) {
+  .skm-modal-face {
+    width: 188px;
+    height: 262px;
+  }
+
+  .skm-modal-face.compact {
+    width: 118px;
+    height: 164px;
+  }
+}
