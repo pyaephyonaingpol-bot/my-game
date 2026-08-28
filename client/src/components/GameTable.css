@@ -122,7 +122,8 @@
 }
 
 .seat-hand.awaiting-peek {
-  outline: 1px dashed rgba(167, 139, 250, 0.35);
+  cursor: pointer;
+  outline: 1px dashed rgba(250, 204, 21, 0.4);
   outline-offset: 3px;
   border-radius: 8px;
 }
@@ -698,21 +699,6 @@
 
 .card-suit {
   font-size: 1.05rem;
-}
-
-.card-back {
-  background: linear-gradient(145deg, #3b226e, #5b2fb0);
-  border-color: #6d3ad0;
-  color: transparent;
-  position: relative;
-}
-
-.card-back::after {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border: 1px dashed rgba(255, 255, 255, 0.35);
-  border-radius: 3px;
 }
 
 @media (max-width: 640px) {
