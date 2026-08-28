@@ -74,13 +74,23 @@ function dispatchBotAction(room, botId, action, payload, applyEngineResult) {
   if (!room.players.has(botId) || !isBot(botId)) return;
 
   const fakeSocket = { id: botId };
-  const result = room.engine.handle(action, { room, socket: fakeSocket, payload });
+  let result;
+  try {
+    result = room.engine.handle(action, { room, socket: fakeSocket, payload });
+  } catch (err) {
+    console.error(`Bot ${botId} action ${action} threw:`, err);
+    return;
+  }
   if (result?.error) {
     console.warn(`Bot ${botId} action ${action} failed: ${result.error}`);
     return;
   }
 
-  applyEngineResult(room, result);
+  try {
+    applyEngineResult(room, result);
+  } catch (err) {
+    console.error(`Bot ${botId} apply ${action} failed:`, err);
+  }
 }
 
 function scheduleBotActions(room, applyEngineResult) {
