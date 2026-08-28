@@ -8,15 +8,40 @@
   padding: max(12px, env(safe-area-inset-top)) 16px
     max(16px, env(safe-area-inset-bottom));
   animation: peek-overlay-in 240ms ease-out;
+  pointer-events: auto;
 }
 
 .peek-overlay.is-closing {
   animation: peek-overlay-out 640ms ease-in forwards;
 }
 
+.peek-overlay-dismiss {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 3;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #e2e8f0;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.peek-overlay-dismiss:hover {
+  background: rgba(30, 41, 59, 0.95);
+}
+
 .peek-overlay-scrim {
   position: absolute;
   inset: 0;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
   background: rgba(4, 8, 14, 0.58);
   backdrop-filter: blur(7px);
   -webkit-backdrop-filter: blur(7px);
@@ -138,12 +163,13 @@
 
 .peek-stage {
   position: relative;
-  min-height: min(60vw, 260px);
+  min-height: min(62vw, 300px);
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
+  touch-action: none;
 }
 
 .peek-stage-card {
@@ -185,6 +211,25 @@
 
 .peek-overlay-footer {
   min-height: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.peek-done-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.peek-done-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .peek-footer-msg {

@@ -391,7 +391,7 @@
 }
 
 .table-seat.seat-0 .seat-hand.peek-hand {
-  /* Keep scratch target above table chrome */
+  /* Keep squeeze peek overlay above table chrome */
   position: relative;
   z-index: 16;
 }
