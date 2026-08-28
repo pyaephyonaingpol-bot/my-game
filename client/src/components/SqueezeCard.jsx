@@ -1,28 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseCard, suitClass } from './cardUtils';
+import {
+  FULL_PEEK_LINES,
+  REVEAL_LABELS,
+  coverTransform,
+  isFullyPeeked,
+  offsetToLines,
+  revealClipPath,
+} from './squeezeReveal';
 import './SqueezeCard.css';
 
-const PEEK_DISTANCE = 44;
+const DRAG_LIMIT = { xMax: 120, yMin: -96, yMax: 16 };
 
 /**
- * Traditional Shan Koe Mee peek: drag the card back sideways or lift the
- * corner to glimpse rank/suit — no scratch canvas (keeps touch/mouse smooth).
+ * Authentic Shan Koe Mee squeeze: drag the card back from the corner or side.
+ * Rank and suit stay fully hidden until lines are progressively revealed.
  */
 export function SqueezeCard({
   card,
   active = true,
   alreadyPeeked = false,
   stackIndex = 0,
+  preferredMode = 'corner',
   onPeeked,
+  onRevealChange,
 }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [peeked, setPeeked] = useState(alreadyPeeked);
+  const [isDragging, setIsDragging] = useState(false);
   const dragging = useRef(false);
   const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
   const peekedRef = useRef(alreadyPeeked);
   const rafId = useRef(0);
   const pendingPoint = useRef(null);
+  const coverRef = useRef(null);
   const { rank, suit } = parseCard(card);
+
+  const { lines, mode } = offsetToLines(offset);
+  const revealMode = isDragging ? mode : preferredMode;
+  const clipPath = revealClipPath(peeked ? FULL_PEEK_LINES : lines, peeked ? 'corner' : revealMode);
+  const coverStyle = peeked
+    ? { transform: 'translate(118%, -108%) rotate(-18deg)', origin: '92% 96%' }
+    : coverTransform(offset, revealMode);
 
   useEffect(() => {
     peekedRef.current = alreadyPeeked;
@@ -38,39 +57,45 @@ export function SqueezeCard({
     [],
   );
 
-  const checkPeeked = useCallback(
-    (x, y) => {
-      const dist = Math.hypot(x, y);
-      if (dist >= PEEK_DISTANCE && !peekedRef.current) {
-        peekedRef.current = true;
-        setPeeked(true);
-        onPeeked?.(card);
-      }
-    },
-    [card, onPeeked],
-  );
+  useEffect(() => {
+    onRevealChange?.(peeked ? FULL_PEEK_LINES : lines, REVEAL_LABELS[peeked ? FULL_PEEK_LINES : lines]);
+  }, [lines, peeked, onRevealChange]);
+
+  const markPeeked = useCallback(() => {
+    if (peekedRef.current) return;
+    peekedRef.current = true;
+    setPeeked(true);
+    onPeeked?.(card);
+  }, [card, onPeeked]);
+
+  const clampOffset = useCallback((ox, oy, dx, dy) => {
+    const x = Math.max(0, Math.min(DRAG_LIMIT.xMax, ox + dx));
+    const y = Math.max(DRAG_LIMIT.yMin, Math.min(DRAG_LIMIT.yMax, oy + dy));
+    return { x, y };
+  }, []);
 
   const applyDrag = useCallback(
     (clientX, clientY) => {
       const dx = clientX - dragStart.current.x;
       const dy = clientY - dragStart.current.y;
-      const x = Math.max(-24, Math.min(110, dragStart.current.ox + dx));
-      const y = Math.max(-88, Math.min(28, dragStart.current.oy + dy));
-      setOffset({ x, y });
-      checkPeeked(x, y);
+      const next = clampOffset(dragStart.current.ox, dragStart.current.oy, dx, dy);
+      setOffset(next);
+      if (isFullyPeeked(next)) markPeeked();
     },
-    [checkPeeked],
+    [clampOffset, markPeeked],
   );
 
   const onPointerDown = (e) => {
     if (!active || peekedRef.current) return;
     dragging.current = true;
+    setIsDragging(true);
     dragStart.current = {
       x: e.clientX,
       y: e.clientY,
       ox: offset.x,
       oy: offset.y,
     };
+    if (coverRef.current) coverRef.current.classList.add('is-dragging');
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -92,7 +117,9 @@ export function SqueezeCard({
   const endDrag = (e) => {
     if (!dragging.current) return;
     dragging.current = false;
+    setIsDragging(false);
     pendingPoint.current = null;
+    if (coverRef.current) coverRef.current.classList.remove('is-dragging');
     if (rafId.current) {
       cancelAnimationFrame(rafId.current);
       rafId.current = 0;
@@ -107,9 +134,10 @@ export function SqueezeCard({
     }
   };
 
-  const lift = offset.y < -8;
-  const slide = offset.x > 12;
-  const rotate = lift ? -14 + offset.y * 0.08 : offset.x * 0.06;
+  const showEdge = peeked || lines >= 1;
+  const showSuitColor = peeked || lines >= 2;
+  const showSuit = peeked || lines >= 3;
+  const showFullRank = peeked || lines >= 4;
 
   return (
     <div
@@ -118,40 +146,52 @@ export function SqueezeCard({
         suitClass(card),
         active ? 'is-active' : '',
         peeked ? 'is-peeked' : '',
-        lift ? 'is-lifting' : '',
-        slide ? 'is-sliding' : '',
+        isDragging ? 'is-dragging' : '',
+        lines > 0 && !peeked ? 'is-squeezing' : '',
+        revealMode === 'slide' ? 'mode-slide' : 'mode-corner',
       ]
         .filter(Boolean)
         .join(' ')}
-      style={{ '--stack-index': stackIndex }}
+      style={{ '--stack-index': stackIndex, '--squeeze-lines': peeked ? FULL_PEEK_LINES : lines }}
+      data-lines={peeked ? FULL_PEEK_LINES : lines}
     >
-      <div className="squeeze-face" aria-hidden={!peeked && !lift && !slide}>
-        <span className="squeeze-corner top-left">
-          <span className="squeeze-rank">{rank}</span>
-          <span className="squeeze-suit">{suit}</span>
-        </span>
-        <span className="squeeze-pip">{suit}</span>
-        <span className="squeeze-corner bottom-right">
-          <span className="squeeze-rank">{rank}</span>
-          <span className="squeeze-suit">{suit}</span>
-        </span>
-        {(lift || slide) && (
-          <div
-            className="squeeze-reveal-window"
-            style={{
-              clipPath: lift
-                ? 'polygon(58% 42%, 100% 0%, 100% 100%, 42% 100%)'
-                : 'polygon(0 0, 38% 0, 38% 100%, 0 100%)',
-            }}
-          />
-        )}
+      <div
+        className="squeeze-face"
+        aria-hidden={!peeked && lines === 0}
+        style={{ clipPath: peeked ? 'none' : clipPath }}
+      >
+        <div className="squeeze-face-inner">
+          <span className={`squeeze-corner top-left ${showFullRank ? 'show-rank' : ''}`}>
+            <span className={`squeeze-rank ${showEdge ? 'show-edge' : ''}`}>{rank}</span>
+            <span className={`squeeze-suit ${showSuit ? 'show-suit' : ''}`}>{suit}</span>
+          </span>
+
+          <span className={`squeeze-pip ${showSuit ? 'show-suit' : ''}`}>{suit}</span>
+
+          <span className={`squeeze-corner bottom-right ${showFullRank ? 'show-rank' : ''}`}>
+            <span className={`squeeze-rank ${showEdge ? 'show-edge' : ''}`}>{rank}</span>
+            <span className={`squeeze-suit ${showSuit ? 'show-suit' : ''}`}>{suit}</span>
+          </span>
+
+          {showSuitColor && !showSuit && <div className="squeeze-suit-color-band" aria-hidden="true" />}
+
+          {showEdge && !showFullRank && (
+            <div className="squeeze-edge-guide" aria-hidden="true">
+              <span className="squeeze-edge-line" />
+              {lines >= 2 && <span className="squeeze-edge-line" />}
+              {lines >= 3 && <span className="squeeze-edge-line" />}
+            </div>
+          )}
+        </div>
       </div>
 
       {!peeked && (
         <div
+          ref={coverRef}
           className="squeeze-cover"
           style={{
-            transform: `translate(${offset.x}px, ${offset.y}px) rotate(${rotate}deg)`,
+            transform: coverStyle.transform,
+            transformOrigin: coverStyle.origin,
           }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -159,10 +199,20 @@ export function SqueezeCard({
           onPointerCancel={endDrag}
         >
           <div className="squeeze-back-art" />
+          <div className="squeeze-grip-zone corner" aria-hidden="true" />
+          <div className="squeeze-grip-zone side" aria-hidden="true" />
           <div className="squeeze-grip-hint">
-            <span>Slide →</span>
-            <span>Lift corner ↑</span>
+            <span>{preferredMode === 'slide' ? 'Slide aside →' : 'Lift corner ↑'}</span>
+            <span>{preferredMode === 'slide' ? 'Or lift corner' : 'Or slide edge →'}</span>
           </div>
+        </div>
+      )}
+
+      {!peeked && lines > 0 && (
+        <div className="squeeze-line-meter" aria-live="polite">
+          {Array.from({ length: FULL_PEEK_LINES }, (_, i) => (
+            <span key={i} className={`squeeze-line-tick ${i < lines ? 'lit' : ''}`} />
+          ))}
         </div>
       )}
 
@@ -176,9 +226,9 @@ export function SqueezeCard({
 }
 
 /**
- * Two-card stack: slide the top card to glimpse the one beneath (classic SKM).
+ * Two-card stack: slide the top card aside to squeeze the one beneath.
  */
-export function SqueezeStack({ cards, active, peekedMap, onCardPeeked }) {
+export function SqueezeStack({ cards, active, peekedMap, onCardPeeked, onRevealChange }) {
   const safe = Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : [];
   if (safe.length === 0) return null;
 
@@ -189,6 +239,7 @@ export function SqueezeStack({ cards, active, peekedMap, onCardPeeked }) {
         active={active}
         alreadyPeeked={Boolean(peekedMap?.[`0-${safe[0]}`])}
         onPeeked={() => onCardPeeked?.(0, safe[0])}
+        onRevealChange={onRevealChange}
       />
     );
   }
@@ -197,28 +248,36 @@ export function SqueezeStack({ cards, active, peekedMap, onCardPeeked }) {
   const bottom = safe[safe.length - 2];
   const bottomKey = `0-${bottom}`;
   const topKey = `1-${top}`;
+  const bottomDone = Boolean(peekedMap?.[bottomKey]);
+  const topDone = Boolean(peekedMap?.[topKey]);
 
   return (
     <div className={`squeeze-stack ${active ? 'is-active' : ''}`}>
       <div className="squeeze-stack-bottom">
         <SqueezeCard
           card={bottom}
-          active={active && !peekedMap?.[bottomKey]}
-          alreadyPeeked={Boolean(peekedMap?.[bottomKey])}
+          active={active && !bottomDone}
+          alreadyPeeked={bottomDone}
           stackIndex={0}
+          preferredMode="corner"
           onPeeked={() => onCardPeeked?.(0, bottom)}
+          onRevealChange={onRevealChange}
         />
       </div>
       <div className="squeeze-stack-top">
         <SqueezeCard
           card={top}
-          active={active && !peekedMap?.[topKey]}
-          alreadyPeeked={Boolean(peekedMap?.[topKey])}
+          active={active && !topDone}
+          alreadyPeeked={topDone}
           stackIndex={1}
+          preferredMode="slide"
           onPeeked={() => onCardPeeked?.(1, top)}
+          onRevealChange={onRevealChange}
         />
       </div>
-      <p className="squeeze-stack-hint">Slide the top card aside to peek the one below</p>
+      <p className="squeeze-stack-hint">
+        Slide the top card aside, then lift the corner of the card below
+      </p>
     </div>
   );
 }

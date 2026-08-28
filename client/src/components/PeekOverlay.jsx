@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SqueezeCard, SqueezeStack } from './SqueezeCard';
 import { parseCard, suitClass } from './cardUtils';
+import { REVEAL_LABELS } from './squeezeReveal';
 import './PeekOverlay.css';
 
 /**
- * Full-screen Shan Koe Mee peek: squeeze/slide cards to glimpse corners —
- * no scratch canvas (avoids touch jank and UI freezes).
+ * Full-screen Shan Koe Mee card squeeze — line-by-line corner reveal.
+ * No canvas or scratch layer; transform-only cover keeps touch/mouse smooth.
  */
 export function PeekOverlay({
   cards,
@@ -23,6 +24,7 @@ export function PeekOverlay({
   const [activeIndex, setActiveIndex] = useState(0);
   const [peeked, setPeeked] = useState({});
   const [closing, setClosing] = useState(false);
+  const [revealHint, setRevealHint] = useState(REVEAL_LABELS[0]);
 
   useEffect(() => {
     if (!open) {
@@ -32,6 +34,7 @@ export function PeekOverlay({
     setActiveIndex(0);
     setPeeked({});
     setClosing(false);
+    setRevealHint(REVEAL_LABELS[0]);
     return undefined;
   }, [open, cardsKey]);
 
@@ -56,16 +59,18 @@ export function PeekOverlay({
     return () => window.clearTimeout(timer);
   }, [open, allPeeked, closing, finish]);
 
-  const markPeeked = useCallback(
-    (index, card) => {
-      setPeeked((prev) => {
-        const key = `${index}-${card}`;
-        if (prev[key]) return prev;
-        return { ...prev, [key]: true };
-      });
-    },
-    [],
-  );
+  const markPeeked = useCallback((index, card) => {
+    setPeeked((prev) => {
+      const key = `${index}-${card}`;
+      if (prev[key]) return prev;
+      return { ...prev, [key]: true };
+    });
+    setRevealHint(REVEAL_LABELS[4]);
+  }, []);
+
+  const handleRevealChange = useCallback((_lines, label) => {
+    setRevealHint(label);
+  }, []);
 
   const handleDismiss = () => {
     onDismiss?.();
@@ -101,7 +106,8 @@ export function PeekOverlay({
           <p className="peek-kicker">Private peek</p>
           <h2>{title}</h2>
           <p className="peek-sub">
-            Drag a card sideways or lift the corner — just like squeezing at the table.
+            Lift the corner or slide the card edge — each line reveals a little more: edge hint,
+            suit color, suit symbol, then the full rank.
           </p>
         </header>
 
@@ -141,6 +147,10 @@ export function PeekOverlay({
           </span>
         </div>
 
+        <p className="peek-reveal-status" aria-live="polite">
+          {allPeeked || closing ? 'Hand ready' : revealHint}
+        </p>
+
         <div className="peek-stage">
           {showStack ? (
             <SqueezeStack
@@ -148,6 +158,7 @@ export function PeekOverlay({
               active={!closing}
               peekedMap={peeked}
               onCardPeeked={markPeeked}
+              onRevealChange={handleRevealChange}
             />
           ) : (
             safeCards.map((card, i) => {
@@ -161,6 +172,7 @@ export function PeekOverlay({
                     active={!closing}
                     alreadyPeeked={Boolean(peeked[key])}
                     onPeeked={() => markPeeked(i, card)}
+                    onRevealChange={handleRevealChange}
                   />
                 </div>
               );
@@ -174,7 +186,8 @@ export function PeekOverlay({
           ) : (
             <>
               <p className="peek-footer-msg">
-                Card {Math.min(activeIndex + 1, safeCards.length)} of {safeCards.length} — squeeze to glimpse
+                Card {Math.min(activeIndex + 1, safeCards.length)} of {safeCards.length} — squeeze
+                4 lines to fully peek
               </p>
               <button type="button" className="peek-done-btn ghost" onClick={handleDismiss}>
                 Back to table
