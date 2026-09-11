@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { CardFace, FloatingAssistiveToken } from './Card';
+import { CardBack, CardFace, FloatingAssistiveToken } from './Card';
 import { peekKey } from './peekUtils';
 import './SqueezeHandView.css';
 
@@ -9,10 +9,10 @@ function isCardPeeked(seatIndex, cardIndex, card, peekedMap) {
 }
 
 /**
- * Rule-accurate stack:
- * - Bottom card: fixed face-up first card (always visible underneath)
- * - Top card: AssistiveTouch free-drag — sliding it reveals the bottom in real time
- * - After the top (2nd) card is dragged away, Hit/Stay/Clear unlocks
+ * Rule-accurate AssistiveTouch stack:
+ * - Cards 1–2: fixed face-up first card under a draggable second-card cover
+ * - Card 3 (after Hit): fixed face-up third card under a draggable CardBack cover
+ *   — never auto-revealed; user must drag the cover away
  */
 export function SqueezeHandView({
   cards,
@@ -44,6 +44,7 @@ export function SqueezeHandView({
   const thirdPeeked =
     !thirdCard || revealAll || isCardPeeked(seatIndex, 2, thirdCard, peekedMap);
 
+  const awaitingThirdCover = Boolean(thirdCard && !thirdPeeked && !revealAll);
   const decisionReady = secondCard ? secondPeeked : firstPeeked;
 
   const onTopDragAway = () => {
@@ -53,7 +54,8 @@ export function SqueezeHandView({
     if (secondCard) markPeeked(1, secondCard);
   };
 
-  const onThirdDragAway = () => {
+  const onThirdCoverDragAway = () => {
+    // Only mark peeked after the user actually drags the cover off the 3rd card.
     markPeeked(2, thirdCard);
   };
 
@@ -83,17 +85,28 @@ export function SqueezeHandView({
           </div>
         )}
 
-        {/* After Hit — 3rd card as AssistiveTouch cover/face */}
-        {thirdCard && !thirdPeeked && !revealAll && (
-          <FloatingAssistiveToken
-            className="skm-assistive-third"
-            disabled={!active}
-            dragAwayThreshold={56}
-            onDragAway={onThirdDragAway}
-            initial={{ x: 28, y: -18 }}
-          >
-            <CardFace card={thirdCard} size="squeeze" className="skm-assistive-face" />
-          </FloatingAssistiveToken>
+        {/*
+          After Hit — 3rd card stays face-down under a CardBack cover.
+          Same drag mechanic as cards 1–2: user must swipe the top cover away.
+          Do NOT render the 3rd face as the AssistiveTouch child (that was the
+          instant-reveal bug), and do NOT start it pre-offset.
+        */}
+        {awaitingThirdCover && (
+          <>
+            <div className="skm-fixed-third" aria-hidden="true">
+              <CardFace card={thirdCard} size="squeeze" className="skm-fixed-face" />
+            </div>
+            <FloatingAssistiveToken
+              key={`third-cover-${thirdCard}`}
+              className="skm-assistive-third"
+              disabled={!active}
+              dragAwayThreshold={64}
+              onDragAway={onThirdCoverDragAway}
+              initial={{ x: 0, y: 0 }}
+            >
+              <CardBack size="squeeze" className="skm-assistive-face" aria-label="Drag cover to reveal third card" />
+            </FloatingAssistiveToken>
+          </>
         )}
 
         {thirdCard && (thirdPeeked || revealAll) && (
@@ -115,14 +128,21 @@ export function SqueezeHandView({
         )}
       </div>
 
-      {!decisionReady && (
+      {awaitingThirdCover && (
+        <p className="skm-hand-caption">
+          Drag the cover card away to reveal your third card
+        </p>
+      )}
+      {!awaitingThirdCover && !decisionReady && (
         <p className="skm-hand-caption">
           Drag the top card freely — bottom stays fixed underneath
         </p>
       )}
-      {decisionReady && !revealAll && (
+      {!awaitingThirdCover && decisionReady && !revealAll && (
         <p className="skm-hand-caption skm-hand-caption-ready">
-          Second card revealed — Hit, Stay, or Clear
+          {thirdCard && thirdPeeked
+            ? 'Third card revealed — Stay or Clear'
+            : 'Second card revealed — Hit, Stay, or Clear'}
         </p>
       )}
     </div>
