@@ -20,18 +20,149 @@ function cornerSuitSize(size) {
   return 12;
 }
 
-function pipSuitSize(size) {
-  if (size === 'squeeze') return 64;
-  if (size === 'modal') return 48;
-  if (size === 'seat') return 18;
-  return 28;
+/**
+ * Classic French-deck pip coordinates (percent of pip field).
+ * Bottom-half pips are flipped 180° like real cards.
+ * Ace uses one large center pip; face cards use a large court glyph.
+ */
+const PIP_LAYOUTS = {
+  A: [{ x: 50, y: 50, large: true }],
+  2: [
+    { x: 50, y: 16 },
+    { x: 50, y: 84, flip: true },
+  ],
+  3: [
+    { x: 50, y: 16 },
+    { x: 50, y: 50 },
+    { x: 50, y: 84, flip: true },
+  ],
+  4: [
+    { x: 28, y: 16 },
+    { x: 72, y: 16 },
+    { x: 28, y: 84, flip: true },
+    { x: 72, y: 84, flip: true },
+  ],
+  5: [
+    { x: 28, y: 16 },
+    { x: 72, y: 16 },
+    { x: 50, y: 50 },
+    { x: 28, y: 84, flip: true },
+    { x: 72, y: 84, flip: true },
+  ],
+  6: [
+    { x: 28, y: 16 },
+    { x: 72, y: 16 },
+    { x: 28, y: 50 },
+    { x: 72, y: 50 },
+    { x: 28, y: 84, flip: true },
+    { x: 72, y: 84, flip: true },
+  ],
+  7: [
+    { x: 28, y: 16 },
+    { x: 72, y: 16 },
+    { x: 50, y: 33 },
+    { x: 28, y: 50 },
+    { x: 72, y: 50 },
+    { x: 28, y: 84, flip: true },
+    { x: 72, y: 84, flip: true },
+  ],
+  8: [
+    { x: 28, y: 16 },
+    { x: 72, y: 16 },
+    { x: 50, y: 33 },
+    { x: 28, y: 50 },
+    { x: 72, y: 50 },
+    { x: 50, y: 67, flip: true },
+    { x: 28, y: 84, flip: true },
+    { x: 72, y: 84, flip: true },
+  ],
+  9: [
+    { x: 28, y: 14 },
+    { x: 72, y: 14 },
+    { x: 28, y: 36 },
+    { x: 72, y: 36 },
+    { x: 50, y: 50 },
+    { x: 28, y: 64, flip: true },
+    { x: 72, y: 64, flip: true },
+    { x: 28, y: 86, flip: true },
+    { x: 72, y: 86, flip: true },
+  ],
+  10: [
+    { x: 28, y: 12 },
+    { x: 72, y: 12 },
+    { x: 50, y: 24 },
+    { x: 28, y: 36 },
+    { x: 72, y: 36 },
+    { x: 28, y: 64, flip: true },
+    { x: 72, y: 64, flip: true },
+    { x: 50, y: 76, flip: true },
+    { x: 28, y: 88, flip: true },
+    { x: 72, y: 88, flip: true },
+  ],
+};
+
+const FACE_RANKS = new Set(['J', 'Q', 'K']);
+
+function pipIconSize(size, { large = false, dense = false } = {}) {
+  if (size === 'squeeze') {
+    if (large) return 64;
+    return dense ? 20 : 26;
+  }
+  if (size === 'modal') {
+    if (large) return 48;
+    return dense ? 15 : 20;
+  }
+  if (size === 'seat') {
+    if (large) return 16;
+    return dense ? 6 : 8;
+  }
+  if (large) return 28;
+  return dense ? 9 : 12;
+}
+
+function CardPips({ rank, suit, size }) {
+  if (FACE_RANKS.has(rank)) {
+    const iconSize = pipIconSize(size, { large: true });
+    return (
+      <span className="card-pips card-pips-face" aria-hidden="true">
+        <span className="card-pip card-pip-large" style={{ left: '50%', top: '50%' }}>
+          <span className="card-face-glyph">{rank}</span>
+          <SuitIcon suit={suit} className="card-pip-icon" size={iconSize} />
+        </span>
+      </span>
+    );
+  }
+
+  const layout = PIP_LAYOUTS[rank] || PIP_LAYOUTS.A;
+  const dense = layout.length >= 9;
+  const iconSize = pipIconSize(size, { large: layout[0]?.large, dense });
+
+  return (
+    <span className={`card-pips card-pips-${rank}`} aria-hidden="true">
+      {layout.map((pip, i) => (
+        <span
+          key={`${rank}-${i}`}
+          className={[
+            'card-pip',
+            pip.large ? 'card-pip-large' : '',
+            pip.flip ? 'card-pip-flip' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={{ left: `${pip.x}%`, top: `${pip.y}%` }}
+        >
+          <SuitIcon suit={suit} className="card-pip-icon" size={iconSize} />
+        </span>
+      ))}
+    </span>
+  );
 }
 
 /**
  * Standard playing-card face:
  * - Red hearts/diamonds, black clubs/spades
- * - Rank + suit only in the top-left corner
- * - Large center suit pip (no bottom-right indices)
+ * - Rank + suit only in the top-left corner (no bottom-right indices)
+ * - Classic pip layout in the center matching the card value
  */
 export function CardFace({ card, className = '', style, size = 'default', cornerOnly = false }) {
   if (!card || card === 'back') return null;
@@ -56,11 +187,7 @@ export function CardFace({ card, className = '', style, size = 'default', corner
     >
       <span className="card-face-inner" aria-hidden="true" />
       <CardCorner rank={rank} suit={suit} suitSize={cornerSuitSize(size)} />
-      {!cornerOnly && (
-        <span className="card-pip" aria-hidden="true">
-          <SuitIcon suit={suit} className="card-pip-icon" size={pipSuitSize(size)} />
-        </span>
-      )}
+      {!cornerOnly && <CardPips rank={rank} suit={suit} size={size} />}
     </span>
   );
 }
