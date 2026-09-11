@@ -1,5 +1,5 @@
+import { useCallback, useState } from 'react';
 import { CardBack, CardFace, FloatingAssistiveToken } from './Card';
-import { SqueezeCard } from './SqueezeCard';
 import { peekKey } from './peekUtils';
 import './SqueezeHandView.css';
 
@@ -9,8 +9,10 @@ function isCardPeeked(seatIndex, cardIndex, card, peekedMap) {
 }
 
 /**
- * Exact face-down stack (bottom fully hidden) + AssistiveTouch free drag.
- * Peel the top card’s top-left corner to reveal rank; that unlocks the next step.
+ * Rule-accurate stack:
+ * - Bottom card: fixed, non-interactive, hidden until the top card is dragged away
+ * - Top card: AssistiveTouch free-drag with full face (no bottom-right index)
+ * - After the top (2nd) card is dragged, Hit/Stay/Clear unlocks
  */
 export function SqueezeHandView({
   cards,
@@ -18,84 +20,119 @@ export function SqueezeHandView({
   peekedMap,
   active,
   onCardPeeked,
-  onCornerRevealed,
   revealAll = false,
 }) {
   const hand = Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : [];
+  const [bottomExposed, setBottomExposed] = useState(false);
+
+  const markPeeked = useCallback(
+    (index, card) => {
+      if (!card) return;
+      onCardPeeked?.(index, card);
+    },
+    [onCardPeeked],
+  );
+
   if (!hand.length) return null;
 
-  const topIndex = 0;
-  const bottomIndex = hand.length > 1 ? 1 : -1;
-  const topCard = hand[topIndex];
-  const bottomCard = bottomIndex >= 0 ? hand[bottomIndex] : null;
+  const firstCard = hand[0];
+  const secondCard = hand[1] || null;
+  const thirdCard = hand[2] || null;
 
-  const topPeeked = revealAll || isCardPeeked(seatIndex, topIndex, topCard, peekedMap);
-  const bottomPeeked =
-    !bottomCard ||
-    revealAll ||
-    isCardPeeked(seatIndex, bottomIndex, bottomCard, peekedMap);
+  const firstPeeked = revealAll || isCardPeeked(seatIndex, 0, firstCard, peekedMap);
+  const secondPeeked =
+    !secondCard || revealAll || isCardPeeked(seatIndex, 1, secondCard, peekedMap);
+  const thirdPeeked =
+    !thirdCard || revealAll || isCardPeeked(seatIndex, 2, thirdCard, peekedMap);
 
-  const showTopSqueeze = Boolean(topCard) && !topPeeked;
+  const showBottomFace = revealAll || bottomExposed || firstPeeked;
+  const decisionReady = secondCard ? secondPeeked : firstPeeked;
+
+  const onTopDragAway = () => {
+    // Dragging the top (2nd) AssistiveTouch card exposes the fixed bottom card
+    // and completes the second-card reveal → unlocks Hit / Stay / Clear.
+    setBottomExposed(true);
+    markPeeked(0, firstCard);
+    if (secondCard) markPeeked(1, secondCard);
+  };
+
+  const onThirdDragAway = () => {
+    markPeeked(2, thirdCard);
+  };
 
   return (
-    <div className={`skm-hand-view ${hand.length > 2 ? 'is-triple' : 'is-pair'}`}>
-      <FloatingAssistiveToken className="skm-assistive-stack" disabled={!active}>
-        <div className="skm-exact-stack" aria-label="Stacked face-down cards">
-          {/* Bottom card — stays face-down and fully covered until revealAll / peeked */}
-          {bottomCard && (
-            <div className="skm-stack-layer skm-stack-bottom">
-              {bottomPeeked && revealAll ? (
-                <CardFace card={bottomCard} size="squeeze" />
-              ) : (
-                <CardBack className="skm-stack-back" />
-              )}
-            </div>
-          )}
-
-          {/* Top card — exact overlay; peel TL corner to reveal */}
-          <div className="skm-stack-layer skm-stack-top">
-            {showTopSqueeze ? (
-              <SqueezeCard
-                card={topCard}
-                active={active}
-                alreadyPeeked={false}
-                preferredMode="corner"
-                onPeeked={() => onCardPeeked?.(topIndex, topCard)}
-                onCornerRevealed={() => onCornerRevealed?.(topIndex, topCard)}
-              />
+    <div className={`skm-hand-view ${thirdCard ? 'is-triple' : 'is-pair'}`}>
+      <div className="skm-stage-anchor" aria-label="Card stack">
+        {/* BOTTOM — fixed, non-draggable, non-clickable */}
+        <div className="skm-fixed-bottom" aria-hidden="true">
+          {secondCard ? (
+            showBottomFace ? (
+              <CardFace card={firstCard} size="squeeze" className="skm-fixed-face" />
             ) : (
-              <CardFace card={topCard} size="squeeze" />
-            )}
-          </div>
-
-          {/* Third card (hit) sits slightly offset once dealt */}
-          {hand.length > 2 && (
-            <div className="skm-stack-layer skm-stack-third">
-              {isCardPeeked(seatIndex, 2, hand[2], peekedMap) || revealAll ? (
-                <CardFace card={hand[2]} size="squeeze" className="compact" />
-              ) : (
-                <SqueezeCard
-                  card={hand[2]}
-                  active={active}
-                  alreadyPeeked={false}
-                  preferredMode="corner"
-                  onPeeked={() => onCardPeeked?.(2, hand[2])}
-                  onCornerRevealed={() => onCornerRevealed?.(2, hand[2])}
-                />
-              )}
-            </div>
+              <CardBack className="skm-fixed-back" />
+            )
+          ) : (
+            <CardBack className="skm-fixed-back" />
           )}
         </div>
-      </FloatingAssistiveToken>
 
-      {showTopSqueeze && (
+        {/* TOP — AssistiveTouch free drag (2nd card with suits/values, no BR index) */}
+        {secondCard && !revealAll && (
+          <FloatingAssistiveToken
+            className="skm-assistive-top"
+            disabled={!active || secondPeeked}
+            dragAwayThreshold={64}
+            onDragAway={onTopDragAway}
+          >
+            <CardFace card={secondCard} size="squeeze" className="skm-assistive-face" />
+          </FloatingAssistiveToken>
+        )}
+
+        {secondCard && secondPeeked && !thirdCard && (
+          <div className="skm-parked-top">
+            <CardFace card={secondCard} size="squeeze" />
+          </div>
+        )}
+
+        {/* After Hit — 3rd card as AssistiveTouch cover/face */}
+        {thirdCard && !thirdPeeked && !revealAll && (
+          <FloatingAssistiveToken
+            className="skm-assistive-third"
+            disabled={!active}
+            dragAwayThreshold={56}
+            onDragAway={onThirdDragAway}
+            initial={{ x: 28, y: -18 }}
+          >
+            <CardFace card={thirdCard} size="squeeze" className="skm-assistive-face" />
+          </FloatingAssistiveToken>
+        )}
+
+        {thirdCard && (thirdPeeked || revealAll) && (
+          <div className="skm-parked-third">
+            <CardFace card={thirdCard} size="squeeze" />
+          </div>
+        )}
+
+        {!secondCard && (
+          <FloatingAssistiveToken
+            className="skm-assistive-top"
+            disabled={!active || firstPeeked}
+            dragAwayThreshold={64}
+            onDragAway={() => markPeeked(0, firstCard)}
+          >
+            <CardFace card={firstCard} size="squeeze" className="skm-assistive-face" />
+          </FloatingAssistiveToken>
+        )}
+      </div>
+
+      {!decisionReady && (
         <p className="skm-hand-caption">
-          Drag freely to move · Peel the top-left corner to reveal
+          Drag the top card freely — bottom stays fixed underneath
         </p>
       )}
-      {topPeeked && !revealAll && (
+      {decisionReady && !revealAll && (
         <p className="skm-hand-caption skm-hand-caption-ready">
-          Top-left revealed — decide Hit or Stay
+          Second card revealed — Hit, Stay, or Clear
         </p>
       )}
     </div>

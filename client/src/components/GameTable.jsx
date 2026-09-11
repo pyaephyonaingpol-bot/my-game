@@ -41,6 +41,7 @@ export function GameTable({
   onShowdown,
   onHit,
   onStay,
+  onForfeit,
 }) {
   const [flyingCards, setFlyingCards] = useState([]);
   const [seatCards, setSeatCards] = useState({});
@@ -602,9 +603,7 @@ export function GameTable({
                   inPlay &&
                   (!peekEnabled || myCardsPeeked) && (
                     <div className="seat-score">
-                      {room.myHand.autoShan
-                        ? `Natural ${room.myHand.points}`
-                        : `${room.myHand.points} pts`}
+                      {`${room.myHand.points} pts`}
                     </div>
                   )}
 
@@ -612,9 +611,11 @@ export function GameTable({
                   <div className="seat-decision">
                     {decision === 'hit'
                       ? 'Hit'
-                      : decision === 'autoshan'
-                        ? 'Natural'
-                        : 'Stay'}
+                      : decision === 'forfeit'
+                        ? 'Cleared'
+                        : decision === 'autoshan'
+                          ? 'Stay'
+                          : 'Stay'}
                   </div>
                 )}
 
@@ -656,17 +657,23 @@ export function GameTable({
             >
               Stand (Stay)
             </button>
-            {room.myHand?.autoShan && myCardsPeeked && (
-              <span className="hand-label-inline natural-inline">
-                Natural {room.myHand.points} — auto stand · no 3rd card
+            <button
+              type="button"
+              className="ghost danger"
+              disabled={(!canStay && !room.canForfeit) || (peekEnabled && !myCardsPeeked)}
+              onClick={onForfeit}
+              title={peekEnabled && !myCardsPeeked ? 'Peek your cards first' : 'Clear / give up this hand'}
+            >
+              Clear Cards
+            </button>
+            {room.myHand && (canHit || canStay || room.canForfeit) && myCardsPeeked && (
+              <span className="hand-label-inline">
+                Score {room.myHand.points} — choose Hit, Stay, or Clear
               </span>
-            )}
-            {room.myHand && !room.myHand.autoShan && (canHit || canStay) && myCardsPeeked && (
-              <span className="hand-label-inline">Your score: {room.myHand.points}</span>
             )}
             {!canHit && !canStay && room.myDecision && room.myDecision !== 'pending' && (
               <span className="muted-inline">
-                You chose: {room.myDecision === 'autoshan' ? 'Natural stand' : room.myDecision}
+                You chose: {room.myDecision === 'forfeit' ? 'Cleared' : room.myDecision}
               </span>
             )}
           </div>
@@ -715,7 +722,6 @@ export function GameTable({
         {room.myHand?.label &&
           inPlay &&
           (!peekEnabled || myCardsPeeked) &&
-          !room.myHand.autoShan &&
           roundPhase !== 'drawing' && (
           <span className="hand-label-inline">
             {room.myHand.label}
@@ -741,13 +747,9 @@ export function GameTable({
         onStay={onStay}
         handPoints={myCardsPeeked ? room.myHand?.points : undefined}
         handLabel={myCardsPeeked ? room.myHand?.label : undefined}
-        autoShan={Boolean(room.myHand?.autoShan)}
         myDecision={room.myDecision}
-        naturalLabel={
-          myCardsPeeked && room.myHand?.autoShan
-            ? `Natural ${room.myHand.points} — auto stand · no 3rd card`
-            : null
-        }
+        canForfeit={Boolean(room.canForfeit || canStay)}
+        onForfeit={onForfeit}
       />
     </div>
   );

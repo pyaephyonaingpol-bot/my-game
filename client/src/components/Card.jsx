@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { parseCard, suitClass } from './cardUtils';
 import { SuitIcon } from './SuitIcon';
 import './Card.css';
 
-/**
- * Rank/suit index — top-left only (no bottom-right mirror).
- */
+/** Rank/suit only at top-left — never mirrored on the bottom-right. */
 function CardCorner({ rank, suit }) {
   return (
     <span className="card-corner card-corner-tl">
@@ -15,14 +13,7 @@ function CardCorner({ rank, suit }) {
   );
 }
 
-export function CardFace({
-  card,
-  className = '',
-  style,
-  size = 'default',
-  /** When true, only the top-left index is visible (center pip hidden). */
-  cornerOnly = false,
-}) {
+export function CardFace({ card, className = '', style, size = 'default', cornerOnly = false }) {
   if (!card || card === 'back') return null;
   const { rank, suit } = parseCard(card);
 
@@ -86,20 +77,23 @@ function clamp(n, min, max) {
 }
 
 /**
- * AssistiveTouch-style free float — drag anywhere on screen without revealing.
+ * AssistiveTouch free-drag token.
+ * Moves smoothly anywhere on screen. Optional onDragAway when pulled far from origin.
  */
 export function FloatingAssistiveToken({
   children,
   className = '',
   disabled = false,
   initial = { x: 0, y: 0 },
+  dragAwayThreshold = 72,
+  onDragAway,
 }) {
-  const rootRef = useRef(null);
   const draggingRef = useRef(false);
   const startRef = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
   const posRef = useRef(initial);
   const rafRef = useRef(0);
   const pendingRef = useRef(null);
+  const awayFiredRef = useRef(false);
   const [pos, setPos] = useState(initial);
   const [dragging, setDragging] = useState(false);
 
@@ -112,7 +106,6 @@ export function FloatingAssistiveToken({
 
   const onPointerDown = (e) => {
     if (disabled) return;
-    // Ignore peels that start on the reveal hotspot — those belong to SqueezeCard.
     if (e.target?.closest?.('[data-reveal-hotspot]')) return;
 
     draggingRef.current = true;
@@ -134,6 +127,7 @@ export function FloatingAssistiveToken({
     if (!draggingRef.current) return;
     pendingRef.current = { x: e.clientX, y: e.clientY };
     if (rafRef.current) return;
+
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = 0;
       const point = pendingRef.current;
@@ -143,14 +137,19 @@ export function FloatingAssistiveToken({
         x: startRef.current.ox + (point.x - startRef.current.x),
         y: startRef.current.oy + (point.y - startRef.current.y),
       };
-      // Soft clamp so the token stays mostly on-screen.
-      const margin = 48;
+      const margin = 40;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       next.x = clamp(next.x, -vw / 2 + margin, vw / 2 - margin);
       next.y = clamp(next.y, -vh / 2 + margin, vh / 2 - margin);
       posRef.current = next;
       setPos(next);
+
+      const dist = Math.hypot(next.x - initial.x, next.y - initial.y);
+      if (!awayFiredRef.current && dist >= dragAwayThreshold) {
+        awayFiredRef.current = true;
+        onDragAway?.();
+      }
     });
   };
 
@@ -172,7 +171,6 @@ export function FloatingAssistiveToken({
 
   return (
     <div
-      ref={rootRef}
       className={`assistive-token ${dragging ? 'is-dragging' : ''} ${className}`.trim()}
       style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
       onPointerDown={onPointerDown}
@@ -185,7 +183,6 @@ export function FloatingAssistiveToken({
   );
 }
 
-/** Default Card export. */
 export function Card({
   card,
   face = 'front',

@@ -8,7 +8,8 @@ import './SqueezeModal.css';
 const RESULT_DWELL_MS = 2800;
 
 /**
- * Full-screen Shan Koe Mee peek — first card face-up, squeeze the hidden card, Hit/Stay inline.
+ * Peek modal: fixed bottom card + AssistiveTouch top card.
+ * After the 2nd card is dragged, player manually Hit / Stay / Clear — never auto-wins on 8/9.
  */
 export function SqueezeModal({
   cards,
@@ -20,12 +21,12 @@ export function SqueezeModal({
   showActions = false,
   canHit = false,
   canStay = false,
+  canForfeit = false,
   onHit,
   onStay,
+  onForfeit,
   handPoints,
   handLabel,
-  autoShan = false,
-  naturalLabel,
   myDecision,
 }) {
   const safeCards = useMemo(
@@ -49,7 +50,6 @@ export function SqueezeModal({
   }, [safeCards, seatIndex, peekedMap]);
 
   const fullyPeeked = isHandFullyPeeked(seatIndex, safeCards, seatPeeked);
-  const revealNatural = fullyPeeked && autoShan;
   const actionsReady = fullyPeeked;
 
   const enterResult = useCallback(() => {
@@ -69,14 +69,9 @@ export function SqueezeModal({
     if (!open || phase !== 'peek') return undefined;
     if (!fullyPeeked) return undefined;
 
-    if (myDecision === 'stay') {
+    if (myDecision === 'stay' || myDecision === 'forfeit') {
       enterResult();
       return undefined;
-    }
-
-    if (revealNatural && myDecision === 'autoshan') {
-      const t = window.setTimeout(enterResult, 1600);
-      return () => window.clearTimeout(t);
     }
 
     if (myDecision === 'hit' && safeCards.length >= 3) {
@@ -85,7 +80,7 @@ export function SqueezeModal({
     }
 
     return undefined;
-  }, [open, phase, fullyPeeked, myDecision, revealNatural, safeCards.length, enterResult]);
+  }, [open, phase, fullyPeeked, myDecision, safeCards.length, enterResult]);
 
   useEffect(() => {
     if (!open || phase !== 'result') return undefined;
@@ -112,19 +107,29 @@ export function SqueezeModal({
     enterResult();
   };
 
+  const handleForfeit = () => {
+    onForfeit?.();
+    enterResult();
+  };
+
   if (!open || !safeCards.length || seatIndex == null) return null;
 
-  const resultMessage = revealNatural
-    ? `Natural ${handPoints ?? ''} — auto stand`
-    : handLabel
-      ? `${handLabel} · ${handPoints ?? '—'} pts`
-      : `Your score: ${handPoints ?? '—'}`;
+  const resultMessage =
+    myDecision === 'forfeit'
+      ? 'Hand cleared — you gave up this round'
+      : handLabel
+        ? `${handLabel} · ${handPoints ?? '—'} pts`
+        : `Your score: ${handPoints ?? '—'}`;
 
   const hintText = (() => {
     if (myDecision === 'hit' && safeCards.length < 3) return 'Drawing your third card…';
-    if (revealNatural) return `Natural ${handPoints ?? ''} — stand automatically`;
-    if (fullyPeeked) return `Your score: ${handPoints ?? '—'}`;
-    return 'Drag freely to move · Peel the top-left corner to reveal your rank';
+    if (myDecision === 'forfeit') return 'Hand cleared';
+    if (fullyPeeked) {
+      return handPoints != null
+        ? `Score ${handPoints} — choose Hit, Stay, or Clear`
+        : 'Choose Hit, Stay, or Clear';
+    }
+    return 'Bottom card stays fixed · Drag the top card freely to reveal';
   })();
 
   const modal = (
@@ -190,7 +195,7 @@ export function SqueezeModal({
                 <button
                   type="button"
                   className="squeeze-action primary"
-                  disabled={!canHit || !actionsReady || revealNatural}
+                  disabled={!canHit || !actionsReady}
                   onClick={handleHit}
                 >
                   Draw 3rd Card (Hit)
@@ -203,11 +208,15 @@ export function SqueezeModal({
                 >
                   Stand (Stay)
                 </button>
+                <button
+                  type="button"
+                  className="squeeze-action danger"
+                  disabled={!(canForfeit || canStay) || !actionsReady}
+                  onClick={handleForfeit}
+                >
+                  Clear Cards
+                </button>
               </div>
-            )}
-
-            {revealNatural && naturalLabel && (
-              <p className="squeeze-modal-natural">{naturalLabel}</p>
             )}
           </>
         )}

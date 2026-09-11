@@ -1,4 +1,4 @@
-/** No card is auto-revealed — both start face-down in the assistive stack. */
+/** No card is auto-revealed — the player must drag the AssistiveTouch top card. */
 export function isAutoRevealed(_cardIndex, _handLength) {
   return false;
 }
@@ -13,18 +13,25 @@ export function cardNeedsPeek(seatIndex, cardIndex, card, handLength, peekedMap)
 }
 
 /**
- * Decision unlock: for a 2-card stack, only the top card (index 0) must be
- * corner-peeked. Extra cards (3rd card after Hit) must also be peeked.
+ * Decision unlock after the 2nd (top AssistiveTouch) card has been dragged.
+ * With 3 cards, the 3rd must also be peeked.
  */
 export function handNeedsPeek(seatIndex, cards, peekedMap) {
   const hand = Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : [];
   if (!hand.length || seatIndex == null) return true;
 
-  if (hand.length === 2) {
+  if (hand.length === 1) {
     return cardNeedsPeek(seatIndex, 0, hand[0], hand.length, peekedMap);
   }
 
-  return hand.some((card, i) => cardNeedsPeek(seatIndex, i, card, hand.length, peekedMap));
+  if (hand.length === 2) {
+    return cardNeedsPeek(seatIndex, 1, hand[1], hand.length, peekedMap);
+  }
+
+  return (
+    cardNeedsPeek(seatIndex, 1, hand[1], hand.length, peekedMap) ||
+    cardNeedsPeek(seatIndex, 2, hand[2], hand.length, peekedMap)
+  );
 }
 
 export function isHandFullyPeeked(seatIndex, cards, peekedMap) {
@@ -32,7 +39,6 @@ export function isHandFullyPeeked(seatIndex, cards, peekedMap) {
   return !handNeedsPeek(seatIndex, cards, peekedMap);
 }
 
-/** True once the top-left rank of the top card has been revealed. */
 export function isTopLeftUnlocked(seatIndex, cards, peekedMap) {
   return isHandFullyPeeked(seatIndex, cards, peekedMap);
 }

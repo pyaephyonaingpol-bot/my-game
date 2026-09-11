@@ -89,9 +89,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       isDealer: isBank,
       betAgainstBank: fromCents(room.bets.get(player.id) || 0),
       needsDecision:
-        room.game.phase === 'drawing' &&
-        decision === 'pending' &&
-        !isAutoShan(cards),
+        room.game.phase === 'drawing' && decision === 'pending',
     };
   }
 
@@ -194,7 +192,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
     const evaluation = evaluateShanKoeMeeHand(cards);
     const decision = room.game.decisions.get(playerId) || null;
-    const canAct = phase === 'drawing' && decision === 'pending' && !evaluation.autoShan;
+    // 8/9 is informational only — player always keeps manual Hit / Stay / Clear control.
+    const canAct = phase === 'drawing' && decision === 'pending';
 
     return {
       myHand: {
@@ -210,6 +209,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       myDecision: decision,
       canHit: canAct && cards.length === INITIAL_CARDS,
       canStay: canAct,
+      canForfeit: canAct,
     };
   }
 
@@ -225,7 +225,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         throw new Error('Failed to deal 2 cards.');
       }
       hands.set(playerId, cards);
-      decisions.set(playerId, isAutoShan(cards) ? 'autoshan' : 'pending');
+      // Never auto-lock 8/9 — every player starts pending and decides manually.
+      decisions.set(playerId, 'pending');
     }
 
     room.game.deck = deck;
@@ -300,6 +301,8 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       }
     }
 
+    // Informational only — 8/9 never auto-skips the drawing phase.
+    // Every player must manually Hit, Stay, or Clear.
     const naturalPlayers = seatedPlayers(room)
       .filter(({ playerId }) => isAutoShan(room.game.hands.get(playerId)))
       .map(({ playerId, seatIndex }) => {
@@ -315,12 +318,6 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         };
       });
 
-    // Natural 8/9 auto-stand — if nobody needs Hit/Stay, skip drawing entirely.
-    const naturalRound = this.allDecisionsDone(room);
-    if (naturalRound) {
-      room.game.phase = 'ready';
-    }
-
     return {
       broadcast: {
         event: 'game:roundStarted',
@@ -329,7 +326,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
           cardsPerPlayer: INITIAL_CARDS,
           dealerId: room.dealerId,
           phase: room.game.phase,
-          naturalRound,
+          naturalRound: false,
           naturalPlayers,
         },
       },
@@ -342,7 +339,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
             deliveries: this.buildDealDeliveries(room),
             phase: room.game.phase,
             append: false,
-            naturalRound,
+            naturalRound: false,
             naturalPlayers,
           },
         },
@@ -364,9 +361,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     if (cards.length !== INITIAL_CARDS) {
       return { error: 'You can only draw a 3rd card from a 2-card hand.' };
     }
-    if (isAutoShan(cards)) {
-      return { error: 'AutoShan (8/9) — you cannot draw a third card.' };
-    }
+    // 8/9 no longer blocks Hit — player has full manual control.
     if (!room.game.deck.length) {
       return { error: 'Deck is empty.' };
     }
@@ -428,14 +423,53 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       return { error: 'No hand to stay with.' };
     }
 
-    const autoShan = isAutoShan(cards);
-    room.game.decisions.set(playerId, autoShan ? 'autoshan' : 'stay');
+    // Always record a manual Stay — never auto-convert 8/9 to autoshan.
+    room.game.decisions.set(playerId, 'stay');
     const becameReady = this.maybeAdvanceToReady(room);
     const evaluation = evaluateShanKoeMeeHand(cards);
 
     return {
       broadcast: {
         event: 'game:playerStay',
+        data: {
+          gameType: this.gameType,
+          playerId,
+          seatIndex: seatIndexForPlayer(room, playerId),
+          cardCount: cards.length,
+          points: evaluation.points,
+          label: evaluation.label,
+          phase: room.game.phase,
+          becameReady,
+        },
+      },
+    };
+  }
+
+  /**
+   * Manual clear / forfeit — player gives up this hand without auto-win.
+   * Bet (if any) is treated as lost at showdown via decision === 'forfeit'.
+   */
+  forfeit(room, socket) {
+    const playerId = socket.id;
+    if (room.game.phase !== 'drawing') {
+      return { error: 'You can only clear cards during the drawing phase.' };
+    }
+    if (room.game.decisions.get(playerId) !== 'pending') {
+      return { error: 'You already decided this round.' };
+    }
+
+    const cards = room.game.hands.get(playerId);
+    if (!cards || cards.length < INITIAL_CARDS) {
+      return { error: 'No hand to clear.' };
+    }
+
+    room.game.decisions.set(playerId, 'forfeit');
+    const becameReady = this.maybeAdvanceToReady(room);
+    const evaluation = evaluateShanKoeMeeHand(cards);
+
+    return {
+      broadcast: {
+        event: 'game:playerForfeit',
         data: {
           gameType: this.gameType,
           playerId,
@@ -715,6 +749,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     if (action === 'startRound') return this.startRound(ctx.room, ctx.socket);
     if (action === 'hit' || action === 'draw') return this.hit(ctx.room, ctx.socket);
     if (action === 'stay' || action === 'stand') return this.stay(ctx.room, ctx.socket);
+    if (action === 'forfeit' || action === 'clear' || action === 'fold') {
+      return this.forfeit(ctx.room, ctx.socket);
+    }
     if (action === 'endRound' || action === 'deal' || action === 'showdown') {
       return this.showdown(ctx.room, ctx.socket);
     }

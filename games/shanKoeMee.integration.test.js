@@ -92,8 +92,10 @@ r2.game.decisions = new Map([
   ['p2', 'pending'],
 ]);
 r2.game.deck = [{ rank: '2', suit: 's' }];
+// 8/9 is no longer auto-locked — Hit remains a manual player choice.
+r2.game.decisions.set('bank', 'pending');
 const hitNatural = e2.hit(r2, { id: 'bank' });
-assert.ok(hitNatural.error, 'bank natural should not hit');
-console.log('✓ natural cannot hit:', hitNatural.error);
+assert.ok(!hitNatural.error, hitNatural.error || 'natural may hit manually');
+console.log('✓ natural 8/9 can manually hit');
 
 console.log('\nIntegration checks passed.');
