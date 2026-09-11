@@ -196,3 +196,69 @@
   border: 1px solid rgba(212, 160, 23, 0.38);
   pointer-events: none;
 }
+
+/* Scratch / swipe reveal overlay */
+.scratch-card {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 58px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.scratch-card-face,
+.scratch-card-back {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+.scratch-card-face {
+  display: block;
+}
+
+.scratch-card-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: grab;
+  touch-action: none;
+  transform-origin: 92% 92%;
+  will-change: transform;
+}
+
+.scratch-card.is-dragging .scratch-card-cover {
+  cursor: grabbing;
+  transition: none;
+}
+
+.scratch-card.is-settling .scratch-card-cover {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scratch-card-hint {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 0 0 6px 0;
+  background: linear-gradient(135deg, transparent 40%, rgba(255, 255, 255, 0.35) 41%);
+  pointer-events: none;
+}
+
+.scratch-card.is-revealed {
+  cursor: default;
+}
+
+.scratch-card.scratch-lg {
+  width: min(44vw, 196px);
+  height: min(62vw, 276px);
+}
+
+.scratch-card.scratch-lg .card-face {
+  width: 100%;
+  height: 100%;
+}
