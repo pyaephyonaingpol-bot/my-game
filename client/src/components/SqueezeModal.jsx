@@ -124,7 +124,7 @@ export function SqueezeModal({
     if (myDecision === 'hit' && safeCards.length < 3) return 'Drawing your third card…';
     if (revealNatural) return `Natural ${handPoints ?? ''} — stand automatically`;
     if (fullyPeeked) return `Your score: ${handPoints ?? '—'}`;
-    return 'Drag the corner to reveal suit, then rank';
+    return 'Drag freely to move · Peel the top-left corner to reveal your rank';
   })();
 
   const modal = (
