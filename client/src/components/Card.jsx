@@ -3,22 +3,26 @@ import { parseCard, suitClass } from './cardUtils';
 import { SuitIcon } from './SuitIcon';
 import './Card.css';
 
-/** Drag progress required to commit a reveal on release. */
-const REVEAL_THRESHOLD = 0.5;
-
-/** Cover travel (fraction of card size) that counts as fully open. */
-const FULL_TRAVEL = 0.85;
-
-function CardCorner({ rank, suit, inverted = false }) {
+/**
+ * Rank/suit index — top-left only (no bottom-right mirror).
+ */
+function CardCorner({ rank, suit }) {
   return (
-    <span className={`card-corner ${inverted ? 'card-corner-br' : 'card-corner-tl'}`}>
+    <span className="card-corner card-corner-tl">
       <span className="card-rank">{rank}</span>
       <SuitIcon suit={suit} className="card-suit-icon" size={14} />
     </span>
   );
 }
 
-export function CardFace({ card, className = '', style, size = 'default' }) {
+export function CardFace({
+  card,
+  className = '',
+  style,
+  size = 'default',
+  /** When true, only the top-left index is visible (center pip hidden). */
+  cornerOnly = false,
+}) {
   if (!card || card === 'back') return null;
   const { rank, suit } = parseCard(card);
 
@@ -28,6 +32,7 @@ export function CardFace({ card, className = '', style, size = 'default' }) {
         'card-face',
         suitClass(card),
         size !== 'default' ? `card-${size}` : '',
+        cornerOnly ? 'card-corner-only' : '',
         className,
       ]
         .filter(Boolean)
@@ -35,10 +40,11 @@ export function CardFace({ card, className = '', style, size = 'default' }) {
       style={style}
     >
       <CardCorner rank={rank} suit={suit} />
-      <span className="card-pip" aria-hidden="true">
-        <SuitIcon suit={suit} className="card-pip-icon" size={size === 'squeeze' ? 52 : 36} />
-      </span>
-      <CardCorner rank={rank} suit={suit} inverted />
+      {!cornerOnly && (
+        <span className="card-pip" aria-hidden="true">
+          <SuitIcon suit={suit} className="card-pip-icon" size={size === 'squeeze' ? 52 : 36} />
+        </span>
+      )}
     </span>
   );
 }
@@ -75,51 +81,27 @@ export function CardBack({
   );
 }
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function progressFromOffset(offset, width, height) {
-  if (!width || !height) return 0;
-  // Corner peel: upward + rightward drag opens the cover.
-  const travelX = Math.max(0, offset.x) / (width * FULL_TRAVEL);
-  const travelY = Math.max(0, -offset.y) / (height * FULL_TRAVEL);
-  return clamp(Math.max(travelX, travelY), 0, 1);
+function clamp(n, min, max) {
+  return Math.min(max, Math.max(min, n));
 }
 
 /**
- * Scratch / swipe reveal card.
- * Face sits underneath; the back cover follows the pointer smoothly.
- * On release: progress ≥ 50% completes the reveal; otherwise snaps back.
+ * AssistiveTouch-style free float — drag anywhere on screen without revealing.
  */
-export function ScratchCard({
-  card,
-  revealed: revealedProp = false,
-  disabled = false,
+export function FloatingAssistiveToken({
+  children,
   className = '',
-  onReveal,
+  disabled = false,
+  initial = { x: 0, y: 0 },
 }) {
   const rootRef = useRef(null);
   const draggingRef = useRef(false);
   const startRef = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
-  const offsetRef = useRef({ x: 0, y: 0 });
+  const posRef = useRef(initial);
   const rafRef = useRef(0);
   const pendingRef = useRef(null);
-  const revealedRef = useRef(revealedProp);
-
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [pos, setPos] = useState(initial);
   const [dragging, setDragging] = useState(false);
-  const [settling, setSettling] = useState(false);
-  const [revealed, setRevealed] = useState(revealedProp);
-
-  useEffect(() => {
-    revealedRef.current = revealedProp;
-    setRevealed(revealedProp);
-    if (revealedProp) {
-      offsetRef.current = { x: 0, y: 0 };
-      setOffset({ x: 0, y: 0 });
-    }
-  }, [card, revealedProp]);
 
   useEffect(
     () => () => {
@@ -128,35 +110,19 @@ export function ScratchCard({
     [],
   );
 
-  const commitReveal = useCallback(() => {
-    if (revealedRef.current) return;
-    revealedRef.current = true;
-    setRevealed(true);
-    setOffset({ x: 0, y: 0 });
-    offsetRef.current = { x: 0, y: 0 };
-    onReveal?.(card);
-  }, [card, onReveal]);
-
-  const flushOffset = useCallback((next) => {
-    offsetRef.current = next;
-    setOffset(next);
-  }, []);
-
   const onPointerDown = (e) => {
-    if (disabled || revealedRef.current) return;
-    e.preventDefault();
-    e.stopPropagation();
+    if (disabled) return;
+    // Ignore peels that start on the reveal hotspot — those belong to SqueezeCard.
+    if (e.target?.closest?.('[data-reveal-hotspot]')) return;
 
     draggingRef.current = true;
     setDragging(true);
-    setSettling(false);
     startRef.current = {
       x: e.clientX,
       y: e.clientY,
-      ox: offsetRef.current.x,
-      oy: offsetRef.current.y,
+      ox: posRef.current.x,
+      oy: posRef.current.y,
     };
-
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -168,21 +134,23 @@ export function ScratchCard({
     if (!draggingRef.current) return;
     pendingRef.current = { x: e.clientX, y: e.clientY };
     if (rafRef.current) return;
-
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = 0;
       const point = pendingRef.current;
       if (!point || !draggingRef.current) return;
 
-      const rect = rootRef.current?.getBoundingClientRect();
-      const maxX = (rect?.width || 120) * 1.15;
-      const maxY = (rect?.height || 160) * 1.15;
-
       const next = {
-        x: clamp(startRef.current.ox + (point.x - startRef.current.x), 0, maxX),
-        y: clamp(startRef.current.oy + (point.y - startRef.current.y), -maxY, maxY * 0.25),
+        x: startRef.current.ox + (point.x - startRef.current.x),
+        y: startRef.current.oy + (point.y - startRef.current.y),
       };
-      flushOffset(next);
+      // Soft clamp so the token stays mostly on-screen.
+      const margin = 48;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      next.x = clamp(next.x, -vw / 2 + margin, vw / 2 - margin);
+      next.y = clamp(next.y, -vh / 2 + margin, vh / 2 - margin);
+      posRef.current = next;
+      setPos(next);
     });
   };
 
@@ -191,115 +159,51 @@ export function ScratchCard({
     draggingRef.current = false;
     setDragging(false);
     pendingRef.current = null;
-
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
     }
-
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
       /* ignore */
     }
-
-    if (revealedRef.current) return;
-
-    const rect = rootRef.current?.getBoundingClientRect();
-    const width = rect?.width || 1;
-    const height = rect?.height || 1;
-    const progress = progressFromOffset(offsetRef.current, width, height);
-
-    setSettling(true);
-
-    if (progress >= REVEAL_THRESHOLD) {
-      flushOffset({ x: width * 1.2, y: -height * 1.15 });
-      window.setTimeout(() => {
-        setSettling(false);
-        commitReveal();
-      }, 220);
-      return;
-    }
-
-    flushOffset({ x: 0, y: 0 });
-    window.setTimeout(() => setSettling(false), 220);
   };
 
-  if (revealed) {
-    return (
-      <span className={`scratch-card is-revealed ${className}`.trim()} ref={rootRef}>
-        <CardFace card={card} className="scratch-card-face" />
-      </span>
-    );
-  }
-
-  const progress = (() => {
-    const rect = rootRef.current?.getBoundingClientRect();
-    return progressFromOffset(offset, rect?.width || 120, rect?.height || 160);
-  })();
-
-  const coverTransform = `translate(${offset.x}px, ${offset.y}px) rotate(${offset.x * 0.04 - offset.y * 0.03}deg)`;
-
   return (
-    <span
+    <div
       ref={rootRef}
-      className={[
-        'scratch-card',
-        dragging ? 'is-dragging' : '',
-        settling ? 'is-settling' : '',
-        progress > 0 ? 'is-scratching' : '',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      className={`assistive-token ${dragging ? 'is-dragging' : ''} ${className}`.trim()}
+      style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
     >
-      <CardFace card={card} className="scratch-card-face" />
-
-      <span
-        className="scratch-card-cover"
-        style={{ transform: coverTransform }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-label="Drag to reveal card"
-      >
-        <CardBack className="scratch-card-back" />
-        <span className="scratch-card-hint" aria-hidden="true" />
-      </span>
-    </span>
+      {children}
+    </div>
   );
 }
 
-/** Default Card export — scratchable when `scratchable` is true. */
+/** Default Card export. */
 export function Card({
   card,
   face = 'front',
-  scratchable = false,
-  revealed = false,
-  disabled = false,
   className = '',
-  onReveal,
   size = 'default',
   style,
+  cornerOnly = false,
 }) {
-  if (scratchable) {
-    return (
-      <ScratchCard
-        card={card}
-        revealed={revealed}
-        disabled={disabled}
-        className={className}
-        onReveal={onReveal}
-      />
-    );
-  }
-
   if (face === 'back' || card === 'back') {
     return <CardBack className={className} style={style} />;
   }
-
-  return <CardFace card={card} className={className} style={style} size={size} />;
+  return (
+    <CardFace
+      card={card}
+      className={className}
+      style={style}
+      size={size}
+      cornerOnly={cornerOnly}
+    />
+  );
 }

@@ -59,12 +59,34 @@
 
 .skm-squeeze-grip {
   position: absolute;
-  right: 6px;
-  bottom: 6px;
-  width: 28px;
-  height: 28px;
-  border-radius: 0 0 10px 0;
-  background: linear-gradient(135deg, transparent 45%, rgba(255, 255, 255, 0.18) 46%);
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+}
+
+.skm-squeeze-grip-tl {
+  left: 4px;
+  top: 4px;
+  border-radius: 10px 0 0 0;
+  background: linear-gradient(315deg, transparent 45%, rgba(255, 255, 255, 0.28) 46%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.skm-squeeze-hint {
+  position: absolute;
+  left: 50%;
+  bottom: -42px;
+  transform: translateX(-50%);
+  margin: 0;
+  width: max-content;
+  max-width: 240px;
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
+  white-space: nowrap;
+  z-index: 5;
   pointer-events: none;
 }
 
