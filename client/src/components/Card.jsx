@@ -68,6 +68,7 @@ export function CardFace({ card, className = '', style, size = 'default', corner
 export function CardBack({
   className = '',
   style,
+  size = 'default',
   onClick,
   onPointerDown,
   onPointerMove,
@@ -79,7 +80,14 @@ export function CardBack({
 }) {
   return (
     <span
-      className={`card-face card-back ${className}`}
+      className={[
+        'card-face',
+        'card-back',
+        size !== 'default' ? `card-${size}` : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={style}
       onClick={onClick}
       onPointerDown={onPointerDown}
@@ -88,8 +96,8 @@ export function CardBack({
       onPointerCancel={onPointerCancel}
       role={role}
       tabIndex={tabIndex}
-      aria-label={ariaLabel}
-      aria-hidden={onClick || onPointerDown ? undefined : 'true'}
+      aria-label={ariaLabel || 'Card back'}
+      aria-hidden={onClick || onPointerDown || ariaLabel ? undefined : 'true'}
     >
       <span className="card-back-pattern" />
       <span className="card-back-emblem" aria-hidden="true" />

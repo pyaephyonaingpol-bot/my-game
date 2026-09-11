@@ -18,14 +18,20 @@
   isolation: isolate;
 }
 
-/* Bottom card — permanently fixed, ignores all pointer input, always face-up */
-.skm-fixed-bottom {
+/* Bottom / third face — permanently fixed, ignores pointer input, always face-up */
+.skm-fixed-bottom,
+.skm-fixed-third {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* Third face sits under the CardBack cover (above parked 2nd card) */
+.skm-fixed-third {
+  z-index: 3;
 }
 
 .skm-fixed-back,
@@ -54,8 +60,9 @@
   box-sizing: border-box;
 }
 
+/* CardBack cover for the 3rd card — highest layer until the user drags it away */
 .skm-stage-anchor > .assistive-token.skm-assistive-third {
-  z-index: 4;
+  z-index: 5;
 }
 
 .skm-parked-top,

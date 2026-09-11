@@ -74,6 +74,8 @@ export function SqueezeModal({
       return undefined;
     }
 
+    // Only after the 3rd card has been manually uncovered (fullyPeeked).
+    // Never auto-flip the 3rd card when it is dealt.
     if (myDecision === 'hit' && safeCards.length >= 3) {
       const t = window.setTimeout(enterResult, 800);
       return () => window.clearTimeout(t);
@@ -123,6 +125,9 @@ export function SqueezeModal({
 
   const hintText = (() => {
     if (myDecision === 'hit' && safeCards.length < 3) return 'Drawing your third card…';
+    if (myDecision === 'hit' && safeCards.length >= 3 && !fullyPeeked) {
+      return 'Drag the cover card away to reveal your third card';
+    }
     if (myDecision === 'forfeit') return 'Hand cleared';
     if (fullyPeeked) {
       return handPoints != null
