@@ -676,6 +676,10 @@ io.on('connection', (socket) => {
     dispatchGameAction(socket, 'stay', payload, ack);
   });
 
+  socket.on('game:forfeit', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'forfeit', payload, ack);
+  });
+
   socket.on('game:roll', (payload = {}, ack) => {
     dispatchGameAction(socket, 'roll', payload, ack);
   });

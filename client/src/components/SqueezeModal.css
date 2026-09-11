@@ -124,6 +124,17 @@
   cursor: not-allowed;
 }
 
+.squeeze-action.danger {
+  background: rgba(220, 38, 38, 0.22);
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+}
+
+.squeeze-action.danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .squeeze-modal-natural {
   margin: 0;
   font-size: 0.82rem;

@@ -167,6 +167,11 @@ function App() {
     socket.emit('game:stay');
   };
 
+  const forfeit = () => {
+    setError('');
+    socket.emit('game:forfeit');
+  };
+
   const rollDice = () => {
     setError('');
     socket.emit('game:roll');
@@ -323,6 +328,7 @@ function App() {
                 onShowdown={showdown}
                 onHit={hit}
                 onStay={stay}
+                onForfeit={forfeit}
               />
             )}
 

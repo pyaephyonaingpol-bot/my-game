@@ -10,48 +10,56 @@
   justify-content: center;
 }
 
-.skm-assistive-stack {
-  margin: 0 auto;
-}
-
-.skm-exact-stack {
+.skm-stage-anchor {
   position: relative;
   width: min(44vw, 196px);
   height: min(62vw, 276px);
 }
 
-.skm-stack-layer {
+/* Bottom card — permanently fixed, ignores all pointer input */
+.skm-fixed-bottom {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.skm-stack-bottom {
   z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.skm-stack-top {
-  z-index: 2;
-}
-
-.skm-stack-third {
-  z-index: 3;
-  transform: translate(18%, -10%) rotate(6deg);
-}
-
-.skm-stack-back {
+.skm-fixed-back,
+.skm-fixed-face,
+.skm-assistive-face {
   width: 100% !important;
   height: 100% !important;
-  border-radius: 12px;
+  display: block;
 }
 
-.skm-stack-bottom .card-face,
-.skm-stack-top .card-face,
-.skm-stack-top .skm-squeeze-card {
+/* Top AssistiveTouch card — only this layer receives drag */
+.skm-assistive-top,
+.skm-assistive-third {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
   width: 100%;
   height: 100%;
+}
+
+.skm-assistive-third {
+  z-index: 4;
+}
+
+.skm-parked-top,
+.skm-parked-third {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transform: translate(22%, -12%) rotate(7deg);
+}
+
+.skm-parked-third {
+  transform: translate(34%, -18%) rotate(10deg);
+  z-index: 3;
 }
 
 .skm-hand-caption {
@@ -75,15 +83,8 @@
   color: #86efac;
 }
 
-.skm-hand-result-cards {
-  display: flex;
-  gap: 14px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
 @media (min-width: 720px) {
-  .skm-exact-stack {
+  .skm-stage-anchor {
     width: 196px;
     height: 276px;
   }

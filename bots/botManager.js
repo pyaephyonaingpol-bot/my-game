@@ -126,17 +126,17 @@ function scheduleBotActions(room, applyEngineResult) {
   // Shan Koe Mee: bots Hit/Stay during drawing, then bet + showdown when ready.
   if (isSkm && phase === 'drawing') {
     let delay = 500;
-    const { shanKoeMeePoints, isAutoShan } = require('../games/shanKoeMeeHands');
+    const { shanKoeMeePoints } = require('../games/shanKoeMeeHands');
 
     for (const [playerId] of room.players) {
       if (!isBot(playerId)) continue;
       if (room.game.decisions.get(playerId) !== 'pending') continue;
 
       const cards = room.game.hands.get(playerId) || [];
-      if (cards.length !== 2 || isAutoShan(cards)) continue;
+      if (cards.length !== 2) continue;
 
       const points = shanKoeMeePoints(cards);
-      // Traditional table strategy: draw on 0–4, stand on 7–9; mid (5–6) stand.
+      // Manual decisions for everyone including 8/9 — bots Stay on 7–9, Hit on 0–4.
       let action = 'stay';
       if (points <= 4) action = 'hit';
       else if (points >= 7) action = 'stay';
