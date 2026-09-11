@@ -1,124 +1,148 @@
-/* Realistic playing card face */
+/* Standard playing-card face — white stock, thin border, classic indices */
 .card-face {
   position: relative;
   display: block;
   box-sizing: border-box;
-  background: linear-gradient(165deg, #ffffff 0%, #f8fafc 48%, #f1f5f9 100%);
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  aspect-ratio: 2.5 / 3.5;
+  background:
+    linear-gradient(180deg, #ffffff 0%, #fbfbfb 55%, #f3f4f6 100%);
+  border: 1px solid #1e293b;
+  border-radius: 7px;
   box-shadow:
-    0 2px 4px rgba(15, 23, 42, 0.14),
-    0 8px 20px rgba(15, 23, 42, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+    0 1px 2px rgba(15, 23, 42, 0.18),
+    0 6px 14px rgba(15, 23, 42, 0.12);
   overflow: hidden;
-  font-family: 'Georgia', 'Times New Roman', serif;
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
   line-height: 1;
   user-select: none;
-}
-
-.card-face.red {
-  color: #dc2626;
-}
-
-.card-face.black {
+  -webkit-user-select: none;
   color: #0f172a;
 }
 
+.card-face-inner {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.card-face.red {
+  color: #c41e3a;
+}
+
+.card-face.black {
+  color: #111827;
+}
+
+/* Top-left index only — bottom-right indices are intentionally omitted */
 .card-corner {
   position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  gap: 0;
   z-index: 2;
+  line-height: 1;
 }
 
 .card-corner-tl {
   top: 5px;
-  left: 6px;
+  left: 5px;
 }
-
-/* Bottom-right indices are intentionally omitted — rank/suit only at top-left. */
 
 .card-face.card-corner-only .card-pip {
   display: none;
 }
 
 .card-rank {
-  font-size: 0.88em;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: 0.95em;
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 1;
+  font-variant-numeric: lining-nums;
 }
 
 .card-suit-icon {
   display: block;
+  margin-top: 1px;
 }
 
 .card-pip {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: 52%;
   transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
   z-index: 1;
-  opacity: 0.94;
 }
 
 .card-pip-icon {
-  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.08));
+  display: block;
 }
 
-/* Default table / fly size */
+/* Default table / fly size (~poker card proportions) */
 .card-face:not(.card-back) {
   width: 42px;
-  height: 58px;
-  font-size: 15px;
+  height: 58.8px;
+  font-size: 14px;
 }
 
 .card-face.card-seat {
   width: clamp(24px, 3.4vmin, 40px);
-  height: clamp(34px, 4.8vmin, 54px);
+  height: clamp(33.6px, 4.76vmin, 56px);
   font-size: clamp(9px, 1.8vmin, 12px);
   border-radius: 5px;
 }
 
-.card-face.card-seat .card-corner-tl {
-  top: 2px;
-  left: 3px;
+.card-face.card-seat .card-face-inner {
+  inset: 2px;
+  border-radius: 3px;
 }
 
-.card-face.card-seat .card-suit-icon {
-  width: 9px;
-  height: 9px;
+.card-face.card-seat .card-corner-tl {
+  top: 2px;
+  left: 2px;
 }
 
 .card-face.card-modal {
   width: min(38vw, 168px);
-  height: min(54vw, 236px);
+  height: min(53.2vw, 235px);
   font-size: clamp(17px, 4.2vw, 24px);
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .card-face.card-modal.compact {
   width: min(26vw, 108px);
-  height: min(38vw, 152px);
+  height: min(36.4vw, 151px);
   font-size: clamp(13px, 3vw, 17px);
 }
 
 .card-face.card-squeeze {
   width: min(44vw, 196px);
-  height: min(62vw, 276px);
-  font-size: clamp(20px, 5vw, 28px);
+  height: min(61.6vw, 274px);
+  font-size: clamp(22px, 5.2vw, 30px);
   border-radius: 12px;
+  border-width: 1.5px;
+}
+
+.card-face.card-squeeze .card-face-inner {
+  inset: 6px;
+  border-radius: 7px;
+}
+
+.card-face.card-squeeze .card-corner-tl {
+  top: 8px;
+  left: 8px;
 }
 
 .card-face.card-squeeze .card-pip-icon {
-  width: min(18vw, 72px);
-  height: min(18vw, 72px);
+  width: min(22vw, 88px);
+  height: min(22vw, 88px);
 }
 
 /* Classic Shan Koe Mee card back */
@@ -126,6 +150,10 @@
   background: linear-gradient(155deg, #7f0f16 0%, #b91c1c 38%, #991b1b 72%, #7f1d1d 100%);
   border-color: #d4a017;
   color: transparent;
+}
+
+.card-back .card-face-inner {
+  display: none;
 }
 
 .card-back-pattern {
@@ -197,7 +225,7 @@
   position: relative;
   display: inline-block;
   width: 42px;
-  height: 58px;
+  height: 58.8px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -250,7 +278,7 @@
 
 .scratch-card.scratch-lg {
   width: min(44vw, 196px);
-  height: min(62vw, 276px);
+  height: min(61.6vw, 274px);
 }
 
 .scratch-card.scratch-lg .card-face {
@@ -275,4 +303,9 @@
   cursor: grabbing;
   filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.45));
   transition: none;
+  z-index: 20;
+}
+
+.assistive-token .card-face {
+  pointer-events: none;
 }
