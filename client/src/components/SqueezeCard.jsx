@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CardBack, CardFace } from './Card';
+import {
+  FULL_PEEK_LINES,
+  coverTransform,
+  isFullyPeeked,
+  offsetToLines,
+  revealClipPath,
+} from './squeezeReveal';
+import './SqueezeCard.css';
+
+const DRAG = { xMax: 140, yMin: -118, yMax: 24 };
+
+/**
+ * Authentic SKM squeeze — peel the card back cover to reveal the face underneath.
+ */
+export function SqueezeCard({
+  card,
+  active = true,
+  alreadyPeeked = false,
+  preferredMode = 'corner',
+  onPeeked,
+}) {
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [peeked, setPeeked] = useState(alreadyPeeked);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragging = useRef(false);
+  const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
+  const peekedRef = useRef(alreadyPeeked);
+  const rafId = useRef(0);
+  const pending = useRef(null);
+
+  useEffect(() => {
+    peekedRef.current = alreadyPeeked;
+    setPeeked(alreadyPeeked);
+    if (!alreadyPeeked) setOffset({ x: 0, y: 0 });
+  }, [card, alreadyPeeked]);
+
+  useEffect(
+    () => () => {
+      if (rafId.current) cancelAnimationFrame(rafId.current);
+    },
+    [],
+  );
+
+  const lockPeek = useCallback(() => {
+    if (peekedRef.current) return;
+    peekedRef.current = true;
+    setPeeked(true);
+    onPeeked?.(card);
+  }, [card, onPeeked]);
+
+  const clamp = useCallback(
+    (ox, oy, dx, dy) => ({
+      x: Math.max(0, Math.min(DRAG.xMax, ox + dx)),
+      y: Math.max(DRAG.yMin, Math.min(DRAG.yMax, oy + dy)),
+    }),
+    [],
+  );
+
+  const applyDrag = useCallback(
+    (cx, cy) => {
+      const next = clamp(
+        dragStart.current.ox,
+        dragStart.current.oy,
+        cx - dragStart.current.x,
+        cy - dragStart.current.y,
+      );
+      setOffset(next);
+      if (isFullyPeeked(next)) lockPeek();
+    },
+    [clamp, lockPeek],
+  );
+
+  const onDown = (e) => {
+    if (!active || peekedRef.current) return;
+    dragging.current = true;
+    setIsDragging(true);
+    dragStart.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const onMove = (e) => {
+    if (!dragging.current) return;
+    pending.current = { x: e.clientX, y: e.clientY };
+    if (rafId.current) return;
+    rafId.current = requestAnimationFrame(() => {
+      rafId.current = 0;
+      const p = pending.current;
+      if (p) applyDrag(p.x, p.y);
+    });
+  };
+
+  const onUp = (e) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setIsDragging(false);
+    pending.current = null;
+    if (rafId.current) {
+      cancelAnimationFrame(rafId.current);
+      rafId.current = 0;
+    }
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    if (!peekedRef.current) setOffset({ x: 0, y: 0 });
+  };
+
+  const { lines, mode } = offsetToLines(offset);
+  const revealMode = isDragging ? mode : preferredMode;
+  const clip = peeked ? 'none' : revealClipPath(lines, revealMode);
+  const cover = peeked
+    ? { transform: 'translate(125%, -115%) rotate(-14deg)', origin: '96% 98%' }
+    : coverTransform(offset, revealMode);
+
+  return (
+    <div
+      className={[
+        'skm-squeeze-card',
+        active ? 'is-active' : '',
+        peeked ? 'is-peeked' : '',
+        isDragging ? 'is-dragging' : '',
+        lines > 0 ? 'is-squeezing' : '',
+        revealMode === 'slide' ? 'mode-slide' : 'mode-corner',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      data-lines={peeked ? FULL_PEEK_LINES : lines}
+    >
+      <div className="skm-squeeze-face-wrap" style={{ clipPath: peeked ? undefined : clip }}>
+        <CardFace card={card} size="squeeze" className="skm-squeeze-face" />
+      </div>
+
+      {!peeked && (
+        <div
+          className="skm-squeeze-cover"
+          style={{ transform: cover.transform, transformOrigin: cover.origin }}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          role="button"
+          aria-label="Squeeze card to peek"
+        >
+          <CardBack className="skm-cover-back" />
+          <span className="skm-squeeze-grip" aria-hidden="true" />
+        </div>
+      )}
+
+      {!peeked && (
+        <div className="skm-line-meter" aria-hidden="true">
+          {Array.from({ length: FULL_PEEK_LINES }, (_, i) => (
+            <span key={i} className={i < lines ? 'on' : ''} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

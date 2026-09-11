@@ -26,7 +26,29 @@ class CardBankerEngine extends GameEngine {
     room.bets = new Map();
   }
 
+  /**
+   * Next Bank/Dealer in clockwise table-seat order when seats exist,
+   * otherwise fall back to join-order seatOrder.
+   */
   rotateDealer(room) {
+    if (Array.isArray(room.seatSlots) && room.seatSlots.length > 0) {
+      const seatCount = room.seatSlots.length;
+      const currentSeat = room.seatSlots.indexOf(room.dealerId);
+      const start = currentSeat >= 0 ? currentSeat : -1;
+
+      for (let offset = 1; offset <= seatCount; offset += 1) {
+        const seatIndex = (start + offset + seatCount) % seatCount;
+        const playerId = room.seatSlots[seatIndex];
+        if (playerId && room.players.has(playerId)) {
+          room.dealerId = playerId;
+          return;
+        }
+      }
+
+      room.dealerId = null;
+      return;
+    }
+
     const seats = occupiedSeats(room);
     if (seats.length === 0) {
       room.dealerId = null;
@@ -42,6 +64,19 @@ class CardBankerEngine extends GameEngine {
     if (room.dealerId && room.players.has(room.dealerId)) {
       return;
     }
+
+    if (Array.isArray(room.seatSlots) && room.seatSlots.length > 0) {
+      for (let seatIndex = 0; seatIndex < room.seatSlots.length; seatIndex += 1) {
+        const playerId = room.seatSlots[seatIndex];
+        if (playerId && room.players.has(playerId)) {
+          room.dealerId = playerId;
+          return;
+        }
+      }
+      room.dealerId = null;
+      return;
+    }
+
     room.dealerId = occupiedSeats(room)[0] || null;
   }
 
@@ -52,7 +87,11 @@ class CardBankerEngine extends GameEngine {
   onPlayerLeave(room, playerId) {
     this.refundBet(room, playerId);
     if (room.dealerId === playerId) {
+      // Clear first so ensureDealer picks the next clockwise/lowest seat
+      // even while this player is still being removed from the room map.
+      room.dealerId = null;
       this.ensureDealer(room);
+      room.dealerRotationCount = 0;
     }
   }
 
@@ -78,8 +117,7 @@ class CardBankerEngine extends GameEngine {
   extraPublicState(room) {
     return {
       dealerId: room.dealerId,
-      dealerRotationCount: room.dealerRotationCount,
-      dealerRotationLimit: DEALER_ROTATION_ROUNDS,
+      ...this.bankRotationPublicState(room),
       totalCommission: fromCents(room.totalCommissionCents),
       pot: fromCents(room.potCents),
       roundsPlayed: room.roundsPlayed,
@@ -134,6 +172,12 @@ class CardBankerEngine extends GameEngine {
     return { winnerId, potCents, commissionCents, netCents };
   }
 
+  /**
+   * Strict "5 rounds then change Bank" (၅ ခါ ၁ bank ပြောင်း).
+   * Increments the current Banker's completed-round counter after each settled
+   * round; on the 5th completion, rotates Bank clockwise and resets the counter.
+   * Does not reset room players, balances, or seats.
+   */
   advanceDealerRotation(room) {
     room.roundsPlayed += 1;
     room.dealerRotationCount += 1;
@@ -146,6 +190,25 @@ class CardBankerEngine extends GameEngine {
     }
 
     return rotated;
+  }
+
+  /** Public Bank/Dealer tenure counters for UI (Round X/5). */
+  bankRotationPublicState(room) {
+    const limit = DEALER_ROTATION_ROUNDS;
+    const completed = Math.max(0, Number(room.dealerRotationCount) || 0);
+    const remaining = Math.max(0, limit - completed);
+    // Round number the current Bank is on / about to play (1..limit).
+    const bankRound = Math.min(completed + 1, limit);
+
+    return {
+      dealerRotationCount: completed,
+      dealerRotationLimit: limit,
+      bankRoundsCompleted: completed,
+      bankRoundsLimit: limit,
+      bankRound,
+      bankRoundsRemaining: remaining,
+      bankRoundLabel: `Round ${bankRound}/${limit}`,
+    };
   }
 
   endRound(room, socket, payload) {
@@ -161,6 +224,7 @@ class CardBankerEngine extends GameEngine {
 
     const previousDealerId = room.dealerId;
     const rotated = this.advanceDealerRotation(room);
+    const rotation = this.bankRotationPublicState(room);
 
     return {
       broadcast: {
@@ -172,7 +236,7 @@ class CardBankerEngine extends GameEngine {
           pot: fromCents(settlement.potCents),
           commission: fromCents(settlement.commissionCents),
           netWinnings: fromCents(settlement.netCents),
-          dealerRotationCount: room.dealerRotationCount,
+          ...rotation,
           totalCommission: fromCents(room.totalCommissionCents),
           dealerRotated: rotated,
           previousDealerId,

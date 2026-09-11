@@ -1,0 +1,80 @@
+.skm-hand-view {
+  position: relative;
+  width: min(82vw, 380px);
+  margin: 0 auto;
+  padding-bottom: 52px;
+}
+
+.skm-hand-single {
+  display: flex;
+  justify-content: center;
+  min-height: min(62vw, 276px);
+}
+
+.skm-hand-stack {
+  position: relative;
+  width: min(72vw, 320px);
+  height: min(64vw, 300px);
+  margin: 0 auto;
+}
+
+.skm-stack-known {
+  position: absolute;
+  z-index: 2;
+  left: calc(4% + var(--stack-i, 0) * 14%);
+  top: calc(2% + var(--stack-i, 0) * 3%);
+  transform: rotate(calc(-8deg + var(--stack-i, 0) * 4deg));
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+}
+
+.skm-hand-view.is-triple .skm-stack-known {
+  left: calc(2% + var(--stack-i, 0) * 22%);
+  top: 0;
+  transform: rotate(calc(-6deg + var(--stack-i, 0) * 5deg));
+}
+
+.skm-stack-squeeze {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  transform: rotate(4deg);
+}
+
+.skm-hand-view.is-pair .skm-stack-squeeze {
+  right: 4%;
+  bottom: 2%;
+}
+
+.skm-hand-view.is-triple .skm-stack-squeeze {
+  right: 8%;
+  bottom: 4%;
+}
+
+.skm-hand-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  text-align: center;
+}
+
+.skm-hand-result-cards {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+@media (min-width: 720px) {
+  .skm-hand-stack {
+    width: 320px;
+    height: 300px;
+  }
+}

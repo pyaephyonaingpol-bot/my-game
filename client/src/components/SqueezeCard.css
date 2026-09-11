@@ -1,0 +1,99 @@
+.skm-squeeze-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(44vw, 196px);
+  height: min(62vw, 276px);
+  touch-action: none;
+  user-select: none;
+}
+
+.skm-squeeze-card.is-active {
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.5));
+}
+
+.skm-squeeze-face-wrap {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: clip-path 40ms linear;
+  will-change: clip-path;
+}
+
+.skm-squeeze-card.is-dragging .skm-squeeze-face-wrap {
+  transition: none;
+}
+
+.skm-squeeze-card.is-peeked .skm-squeeze-face-wrap {
+  clip-path: none !important;
+}
+
+.skm-squeeze-face {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.skm-squeeze-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 12px;
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+  transition: transform 40ms linear;
+}
+
+.skm-squeeze-cover:active,
+.skm-squeeze-card.is-dragging .skm-squeeze-cover {
+  cursor: grabbing;
+  transition: none;
+}
+
+.skm-cover-back {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 12px;
+}
+
+.skm-squeeze-grip {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 0 0 10px 0;
+  background: linear-gradient(135deg, transparent 45%, rgba(255, 255, 255, 0.18) 46%);
+  pointer-events: none;
+}
+
+.skm-line-meter {
+  position: absolute;
+  left: 50%;
+  bottom: -22px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+
+.skm-line-meter span {
+  width: 20px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background 80ms ease, transform 80ms ease;
+}
+
+.skm-line-meter span.on {
+  background: #fbbf24;
+  transform: scaleY(1.6);
+}
+
+@media (min-width: 720px) {
+  .skm-squeeze-card {
+    width: 196px;
+    height: 276px;
+  }
+}

@@ -118,10 +118,18 @@ class CardShowdownEngine extends CardBankerEngine {
     const seats = seatedPlayers(room);
     const deck = shuffle(createDeck());
     const hands = new Map();
+    const count = Number(this.rules.cardsPerPlayer) || 0;
+
+    if (count <= 0) {
+      throw new Error(`${this.gameType} has invalid cardsPerPlayer.`);
+    }
 
     for (const { playerId } of seats) {
       const cards = [];
-      for (let i = 0; i < this.rules.cardsPerPlayer; i += 1) {
+      for (let i = 0; i < count; i += 1) {
+        if (deck.length === 0) {
+          throw new Error('Deck exhausted while dealing.');
+        }
         cards.push(deck.pop());
       }
       hands.set(playerId, cards);
@@ -219,7 +227,6 @@ class CardShowdownEngine extends CardBankerEngine {
           gameType: this.gameType,
           cardsPerPlayer: this.rules.cardsPerPlayer,
           dealerId: room.dealerId,
-          deliveries,
         },
       },
       extraBroadcasts: [

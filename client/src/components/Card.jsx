@@ -1,26 +1,77 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { parseCard, suitClass } from './cardUtils.js';
+import { parseCard, suitClass } from './cardUtils';
+import { SuitIcon } from './SuitIcon';
 import './Card.css';
 
-/** Drag distance (relative to card size) required to commit a reveal on release. */
+/** Drag progress required to commit a reveal on release. */
 const REVEAL_THRESHOLD = 0.5;
 
-/** How far the cover must travel (as a fraction of card width) to count as fully open. */
+/** Cover travel (fraction of card size) that counts as fully open. */
 const FULL_TRAVEL = 0.85;
 
-export function CardFace({ card, className = '' }) {
-  const { rank, suit } = parseCard(card);
+function CardCorner({ rank, suit, inverted = false }) {
   return (
-    <span className={`card-face ${suitClass(card)} ${className}`}>
+    <span className={`card-corner ${inverted ? 'card-corner-br' : 'card-corner-tl'}`}>
       <span className="card-rank">{rank}</span>
-      <span className="card-suit">{suit}</span>
+      <SuitIcon suit={suit} className="card-suit-icon" size={14} />
     </span>
   );
 }
 
-export function CardBack({ className = '', style, ...pointerProps }) {
+export function CardFace({ card, className = '', style, size = 'default' }) {
+  if (!card || card === 'back') return null;
+  const { rank, suit } = parseCard(card);
+
   return (
-    <span className={`card-face card-back ${className}`} style={style} {...pointerProps} />
+    <span
+      className={[
+        'card-face',
+        suitClass(card),
+        size !== 'default' ? `card-${size}` : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={style}
+    >
+      <CardCorner rank={rank} suit={suit} />
+      <span className="card-pip" aria-hidden="true">
+        <SuitIcon suit={suit} className="card-pip-icon" size={size === 'squeeze' ? 52 : 36} />
+      </span>
+      <CardCorner rank={rank} suit={suit} inverted />
+    </span>
+  );
+}
+
+export function CardBack({
+  className = '',
+  style,
+  onClick,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
+  role,
+  tabIndex,
+  'aria-label': ariaLabel,
+}) {
+  return (
+    <span
+      className={`card-face card-back ${className}`}
+      style={style}
+      onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      role={role}
+      tabIndex={tabIndex}
+      aria-label={ariaLabel}
+      aria-hidden={onClick || onPointerDown ? undefined : 'true'}
+    >
+      <span className="card-back-pattern" />
+      <span className="card-back-emblem" aria-hidden="true" />
+    </span>
   );
 }
 
@@ -38,8 +89,8 @@ function progressFromOffset(offset, width, height) {
 
 /**
  * Scratch / swipe reveal card.
- * The face sits underneath; the back cover smoothly follows the pointer.
- * On release: if drag progress ≥ 50%, complete the reveal; otherwise snap back.
+ * Face sits underneath; the back cover follows the pointer smoothly.
+ * On release: progress ≥ 50% completes the reveal; otherwise snaps back.
  */
 export function ScratchCard({
   card,
@@ -162,12 +213,7 @@ export function ScratchCard({
     setSettling(true);
 
     if (progress >= REVEAL_THRESHOLD) {
-      // Complete the peel off-screen, then lock revealed.
-      const finish = {
-        x: width * 1.2,
-        y: -height * 1.15,
-      };
-      flushOffset(finish);
+      flushOffset({ x: width * 1.2, y: -height * 1.15 });
       window.setTimeout(() => {
         setSettling(false);
         commitReveal();
@@ -175,7 +221,6 @@ export function ScratchCard({
       return;
     }
 
-    // Snap back under the finger threshold.
     flushOffset({ x: 0, y: 0 });
     window.setTimeout(() => setSettling(false), 220);
   };
@@ -237,6 +282,8 @@ export function Card({
   disabled = false,
   className = '',
   onReveal,
+  size = 'default',
+  style,
 }) {
   if (scratchable) {
     return (
@@ -251,8 +298,8 @@ export function Card({
   }
 
   if (face === 'back' || card === 'back') {
-    return <CardBack className={className} />;
+    return <CardBack className={className} style={style} />;
   }
 
-  return <CardFace card={card} className={className} />;
+  return <CardFace card={card} className={className} style={style} size={size} />;
 }

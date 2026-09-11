@@ -14,7 +14,8 @@ const {
 } = require('./bots/botManager');
 
 const app = express();
-const PORT = 5000;
+const PORT = Number(process.env.PORT) || 5000;
+const HOST = process.env.HOST || '0.0.0.0';
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS_CAP = 10;
 
@@ -43,6 +44,187 @@ const rooms = new Map();
 
 /** socket.id -> roomId */
 const playerRoom = new Map();
+
+/** stale socket.id -> { roomId, playerName, at } while seat is held for reconnect */
+const disconnectedPlayers = new Map();
+
+/** playerId -> grace-period timeout */
+const reconnectTimers = new Map();
+
+const RECONNECT_GRACE_MS = 5 * 60 * 1000;
+
+function isSocketConnected(playerId) {
+  return Boolean(io.sockets.sockets.get(playerId));
+}
+
+function migratePlayerSocket(room, oldId, newId) {
+  if (!room || oldId === newId || !room.players.has(oldId)) return false;
+
+  const player = room.players.get(oldId);
+  room.players.delete(oldId);
+  room.players.set(newId, { ...player, id: newId });
+
+  room.seatOrder = room.seatOrder.map((id) => (id === oldId ? newId : id));
+
+  if (Array.isArray(room.seatSlots)) {
+    for (let i = 0; i < room.seatSlots.length; i += 1) {
+      if (room.seatSlots[i] === oldId) room.seatSlots[i] = newId;
+    }
+  }
+
+  if (room.hostId === oldId) room.hostId = newId;
+  if (room.dealerId === oldId) room.dealerId = newId;
+
+  if (room.bets?.has(oldId)) {
+    room.bets.set(newId, room.bets.get(oldId));
+    room.bets.delete(oldId);
+  }
+
+  const game = room.game || {};
+  if (game.hands?.has(oldId)) {
+    game.hands.set(newId, game.hands.get(oldId));
+    game.hands.delete(oldId);
+  }
+  if (game.decisions?.has(oldId)) {
+    game.decisions.set(newId, game.decisions.get(oldId));
+    game.decisions.delete(oldId);
+  }
+  if (game.positions?.has(oldId)) {
+    game.positions.set(newId, game.positions.get(oldId));
+    game.positions.delete(oldId);
+  }
+  if (game.turnPlayerId === oldId) game.turnPlayerId = newId;
+
+  return true;
+}
+
+function findDisconnectedSeat(room, playerName) {
+  for (const [playerId, player] of room.players) {
+    if (isBot(playerId)) continue;
+    if (player.name !== playerName) continue;
+    if (!isSocketConnected(playerId)) return playerId;
+  }
+  return null;
+}
+
+function removePlayerFromRoom(room, playerId, { notifySocket } = {}) {
+  if (!room) return { roomDeleted: true };
+
+  room.engine.onPlayerLeave(room, playerId);
+  room.players.delete(playerId);
+  room.seatOrder = room.seatOrder.filter((id) => id !== playerId);
+  disconnectedPlayers.delete(playerId);
+
+  if (room.players.size === 0) {
+    onRoomDestroyed(room);
+    rooms.delete(room.id);
+    if (notifySocket) {
+      notifySocket.emit('room:left', { roomId: room.id, occupancy: '0/0' });
+    }
+    broadcastRooms();
+    return { roomId: room.id, roomDeleted: true };
+  }
+
+  if (countHumans(room) === 0) {
+    onRoomDestroyed(room);
+    rooms.delete(room.id);
+    if (notifySocket) {
+      notifySocket.emit('room:left', { roomId: room.id, occupancy: '0/0' });
+    }
+    broadcastRooms();
+    return { roomId: room.id, roomDeleted: true };
+  }
+
+  if (room.hostId === playerId) {
+    room.hostId = occupiedSeats(room)[0] || room.players.keys().next().value;
+  }
+
+  const snapshot = publicRoom(room);
+  io.to(room.id).emit('room:playerLeft', {
+    playerId,
+    occupancy: snapshot.occupancy,
+    room: snapshot,
+  });
+  emitRoomState(room);
+  if (notifySocket) {
+    notifySocket.emit('room:left', {
+      roomId: room.id,
+      occupancy: snapshot.occupancy,
+    });
+  }
+  broadcastRooms();
+  return { roomId: room.id, roomDeleted: false };
+}
+
+function clearReconnectGrace(playerId) {
+  const timer = reconnectTimers.get(playerId);
+  if (timer) {
+    clearTimeout(timer);
+    reconnectTimers.delete(playerId);
+  }
+  disconnectedPlayers.delete(playerId);
+}
+
+function holdSeatForReconnect(socket) {
+  const roomId = playerRoom.get(socket.id);
+  if (!roomId) return;
+
+  const room = rooms.get(roomId);
+  if (!room || !room.players.has(socket.id)) {
+    playerRoom.delete(socket.id);
+    return;
+  }
+
+  const player = room.players.get(socket.id);
+  const oldId = socket.id;
+  const playerName = player?.name || '';
+
+  playerRoom.delete(oldId);
+  disconnectedPlayers.set(oldId, { roomId, playerName, at: Date.now() });
+  clearReconnectGrace(oldId);
+
+  const timer = setTimeout(() => {
+    reconnectTimers.delete(oldId);
+    disconnectedPlayers.delete(oldId);
+    const currentRoom = rooms.get(roomId);
+    if (!currentRoom || !currentRoom.players.has(oldId) || isSocketConnected(oldId)) {
+      return;
+    }
+    removePlayerFromRoom(currentRoom, oldId);
+  }, RECONNECT_GRACE_MS);
+
+  reconnectTimers.set(oldId, timer);
+  console.log(`Seat held for reconnect: ${oldId} in ${roomId}`);
+}
+
+function findReconnectSeat(room, roomId, playerName) {
+  for (const [playerId, meta] of disconnectedPlayers) {
+    if (meta.roomId !== roomId || !room.players.has(playerId)) continue;
+    if (playerName && meta.playerName !== playerName) continue;
+    return playerId;
+  }
+  return findDisconnectedSeat(room, playerName);
+}
+
+function rejoinRoom(socket, roomId, playerName) {
+  const room = rooms.get(roomId);
+  if (!room) {
+    return { error: 'Room not found.', event: 'room:left', data: { roomId, occupancy: '0/0' } };
+  }
+
+  const oldId = findReconnectSeat(room, roomId, playerName);
+  if (!oldId) {
+    return { error: 'Could not restore your seat in this room.' };
+  }
+
+  clearReconnectGrace(oldId);
+  migratePlayerSocket(room, oldId, socket.id);
+  playerRoom.set(socket.id, roomId);
+  socket.join(roomId);
+
+  const snapshot = publicRoom(room, socket.id);
+  return { room, snapshot };
+}
 
 function createRoomId() {
   return crypto.randomBytes(4).toString('hex');
@@ -147,14 +329,14 @@ function getCurrentRoom(socket) {
 }
 
 function applyEngineResult(room, result, ack) {
-  if (result.broadcast) {
+  if (result?.broadcast) {
     io.to(room.id).emit(result.broadcast.event, {
       ...result.broadcast.data,
       room: publicRoom(room),
     });
   }
 
-  if (result.extraBroadcasts) {
+  if (result?.extraBroadcasts) {
     for (const extra of result.extraBroadcasts) {
       io.to(room.id).emit(extra.event, {
         ...extra.data,
@@ -169,8 +351,8 @@ function applyEngineResult(room, result, ack) {
 
   if (typeof ack === 'function') {
     ack({
-      event: result.broadcast?.event || 'game:ok',
-      ...(result.broadcast?.data || {}),
+      event: result?.broadcast?.event || 'game:ok',
+      ...(result?.broadcast?.data || {}),
     });
   }
 }
@@ -188,13 +370,26 @@ function dispatchGameAction(socket, action, payload = {}, ack) {
   }
 
   const { room } = current;
-  const result = room.engine.handle(action, { room, socket, payload });
+  let result;
+  try {
+    result = room.engine.handle(action, { room, socket, payload });
+  } catch (err) {
+    console.error(`Game action "${action}" failed:`, err);
+    reply('room:error', { message: 'An unexpected game error occurred.' });
+    return;
+  }
+
   if (result.error) {
     reply('room:error', { message: result.error });
     return;
   }
 
-  applyEngineResult(room, result, ack);
+  try {
+    applyEngineResult(room, result, ack);
+  } catch (err) {
+    console.error(`Failed to apply "${action}" result:`, err);
+    reply('room:error', { message: 'Failed to update the game state.' });
+  }
 }
 
 function leaveRoom(socket) {
@@ -203,51 +398,14 @@ function leaveRoom(socket) {
     return null;
   }
 
+  const playerId = socket.id;
   const room = rooms.get(roomId);
-  playerRoom.delete(socket.id);
+
+  playerRoom.delete(playerId);
   socket.leave(roomId);
+  clearReconnectGrace(playerId);
 
-  if (!room) {
-    return { roomId, roomDeleted: true };
-  }
-
-  room.engine.onPlayerLeave(room, socket.id);
-  room.players.delete(socket.id);
-  room.seatOrder = room.seatOrder.filter((id) => id !== socket.id);
-
-  if (room.players.size === 0) {
-    onRoomDestroyed(room);
-    rooms.delete(roomId);
-    io.to(socket.id).emit('room:left', { roomId, occupancy: '0/0' });
-    broadcastRooms();
-    return { roomId, roomDeleted: true };
-  }
-
-  if (countHumans(room) === 0) {
-    onRoomDestroyed(room);
-    rooms.delete(roomId);
-    io.to(socket.id).emit('room:left', { roomId, occupancy: '0/0' });
-    broadcastRooms();
-    return { roomId, roomDeleted: true };
-  }
-
-  if (room.hostId === socket.id) {
-    room.hostId = occupiedSeats(room)[0] || room.players.keys().next().value;
-  }
-
-  const snapshot = publicRoom(room);
-  io.to(roomId).emit('room:playerLeft', {
-    playerId: socket.id,
-    occupancy: snapshot.occupancy,
-    room: snapshot,
-  });
-  emitRoomState(room);
-  io.to(socket.id).emit('room:left', {
-    roomId,
-    occupancy: snapshot.occupancy,
-  });
-  broadcastRooms();
-  return { roomId, roomDeleted: false };
+  return removePlayerFromRoom(room, playerId, { notifySocket: socket });
 }
 
 io.on('connection', (socket) => {
@@ -423,11 +581,57 @@ io.on('connection', (socket) => {
     console.log(`${playerName} joined ${room.name} (${snapshot.occupancy})`);
   });
 
+  socket.on('room:rejoin', (payload = {}, ack) => {
+    const reply = (event, data) => {
+      socket.emit(event, data);
+      if (typeof ack === 'function') ack({ event, ...data });
+    };
+
+    const roomId = typeof payload.roomId === 'string' ? payload.roomId.trim() : '';
+    const playerName = playerNameFrom(payload, socket);
+
+    if (playerRoom.has(socket.id)) {
+      const currentRoomId = playerRoom.get(socket.id);
+      const currentRoom = rooms.get(currentRoomId);
+      if (currentRoom) {
+        const snapshot = publicRoom(currentRoom, socket.id);
+        reply('room:state', snapshot);
+        return;
+      }
+      playerRoom.delete(socket.id);
+    }
+
+    if (!roomId) {
+      reply('room:error', { message: 'Room id is required to rejoin.' });
+      return;
+    }
+
+    const result = rejoinRoom(socket, roomId, playerName);
+    if (result.error) {
+      if (result.event) {
+        reply(result.event, result.data);
+      } else {
+        reply('room:error', { message: result.error });
+      }
+      return;
+    }
+
+    const { snapshot } = result;
+    reply('room:joined', {
+      room: snapshot,
+      occupancy: snapshot.occupancy,
+      rejoined: true,
+    });
+    emitRoomState(result.room);
+    broadcastRooms();
+    console.log(`${playerName} rejoined ${result.room.name} (${snapshot.occupancy})`);
+  });
+
   socket.on('room:leave', (_payload, ack) => {
     if (!playerRoom.has(socket.id)) {
-      const data = { message: 'You are not in a room.' };
-      socket.emit('room:error', data);
-      if (typeof ack === 'function') ack({ event: 'room:error', ...data });
+      const data = { roomId: null, occupancy: '0/0' };
+      socket.emit('room:left', data);
+      if (typeof ack === 'function') ack({ event: 'room:left', ...data });
       return;
     }
 
@@ -464,16 +668,29 @@ io.on('connection', (socket) => {
     dispatchGameAction(socket, 'startRound', payload, ack);
   });
 
+  socket.on('game:hit', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'hit', payload, ack);
+  });
+
+  socket.on('game:stay', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'stay', payload, ack);
+  });
+
   socket.on('game:roll', (payload = {}, ack) => {
     dispatchGameAction(socket, 'roll', payload, ack);
   });
 
   socket.on('disconnect', () => {
-    leaveRoom(socket);
+    holdSeatForReconnect(socket);
     console.log(`Player disconnected: ${socket.id}`);
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+server.on('error', (err) => {
+  console.error('HTTP server error:', err);
+  process.exit(1);
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Server running on ${HOST}:${PORT}`);
 });
