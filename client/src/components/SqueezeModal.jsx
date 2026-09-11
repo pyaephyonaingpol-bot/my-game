@@ -69,20 +69,14 @@ export function SqueezeModal({
     if (!open || phase !== 'peek') return undefined;
     if (!fullyPeeked) return undefined;
 
+    // Only Stay / Clear (forfeit) leave peek — never auto-finish on 8/9 or after Hit.
+    // After Hit + 3rd-card uncover, the player dismisses manually.
     if (myDecision === 'stay' || myDecision === 'forfeit') {
       enterResult();
-      return undefined;
-    }
-
-    // Only after the 3rd card has been manually uncovered (fullyPeeked).
-    // Never auto-flip the 3rd card when it is dealt.
-    if (myDecision === 'hit' && safeCards.length >= 3) {
-      const t = window.setTimeout(enterResult, 800);
-      return () => window.clearTimeout(t);
     }
 
     return undefined;
-  }, [open, phase, fullyPeeked, myDecision, safeCards.length, enterResult]);
+  }, [open, phase, fullyPeeked, myDecision, enterResult]);
 
   useEffect(() => {
     if (!open || phase !== 'result') return undefined;
@@ -125,16 +119,18 @@ export function SqueezeModal({
 
   const hintText = (() => {
     if (myDecision === 'hit' && safeCards.length < 3) return 'Drawing your third card…';
-    if (myDecision === 'hit' && safeCards.length >= 3 && !fullyPeeked) {
-      return 'Drag the cover card away to reveal your third card';
-    }
     if (myDecision === 'forfeit') return 'Hand cleared';
-    if (fullyPeeked) {
-      return handPoints != null
-        ? `Score ${handPoints} — choose Hit, Stay, or Clear`
-        : 'Choose Hit, Stay, or Clear';
+    if (!fullyPeeked) {
+      return 'Drag each cover fully off the screen to reveal the card beneath';
     }
-    return 'Bottom card stays fixed · Drag the top card freely to reveal';
+    if (myDecision === 'hit' && safeCards.length >= 3) {
+      return handPoints != null
+        ? `Score ${handPoints} — tap Done when ready`
+        : 'Third card revealed — tap Done when ready';
+    }
+    return handPoints != null
+      ? `Score ${handPoints} — choose Hit, Stay, or Clear`
+      : 'Choose Hit, Stay, or Clear — 8/9 never auto-finishes';
   })();
 
   const modal = (
@@ -197,30 +193,42 @@ export function SqueezeModal({
 
             {showActions && (
               <div className="squeeze-modal-actions">
-                <button
-                  type="button"
-                  className="squeeze-action primary"
-                  disabled={!canHit || !actionsReady}
-                  onClick={handleHit}
-                >
-                  Draw 3rd Card (Hit)
-                </button>
-                <button
-                  type="button"
-                  className="squeeze-action ghost"
-                  disabled={!canStay || !actionsReady}
-                  onClick={handleStay}
-                >
-                  Stand (Stay)
-                </button>
-                <button
-                  type="button"
-                  className="squeeze-action danger"
-                  disabled={!(canForfeit || canStay) || !actionsReady}
-                  onClick={handleForfeit}
-                >
-                  Clear Cards
-                </button>
+                {myDecision === 'hit' && safeCards.length >= 3 && fullyPeeked ? (
+                  <button
+                    type="button"
+                    className="squeeze-action primary"
+                    onClick={closeModal}
+                  >
+                    Done
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="squeeze-action primary"
+                      disabled={!canHit || !actionsReady}
+                      onClick={handleHit}
+                    >
+                      Draw 3rd Card (Hit)
+                    </button>
+                    <button
+                      type="button"
+                      className="squeeze-action ghost"
+                      disabled={!canStay || !actionsReady}
+                      onClick={handleStay}
+                    >
+                      Stand (Stay)
+                    </button>
+                    <button
+                      type="button"
+                      className="squeeze-action danger"
+                      disabled={!(canForfeit || canStay) || !actionsReady}
+                      onClick={handleForfeit}
+                    >
+                      Clear Cards
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </>
