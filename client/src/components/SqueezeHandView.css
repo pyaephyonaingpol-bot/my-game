@@ -14,9 +14,11 @@
   position: relative;
   width: min(44vw, 196px);
   height: min(62vw, 276px);
+  /* Create a stacking context so absolute layers paint correctly */
+  isolation: isolate;
 }
 
-/* Bottom card — permanently fixed, ignores all pointer input */
+/* Bottom card — permanently fixed, ignores all pointer input, always face-up */
 .skm-fixed-bottom {
   position: absolute;
   inset: 0;
@@ -34,17 +36,25 @@
   display: block;
 }
 
-/* Top AssistiveTouch card — only this layer receives drag */
-.skm-assistive-top,
-.skm-assistive-third {
+/*
+ * Top AssistiveTouch card — must stay absolute over the fixed bottom.
+ * Override .assistive-token { position: relative } so sliding the top
+ * card reveals the fixed face underneath in real time.
+ */
+.skm-stage-anchor > .assistive-token.skm-assistive-top,
+.skm-stage-anchor > .assistive-token.skm-assistive-third {
   position: absolute;
   inset: 0;
   z-index: 3;
   width: 100%;
   height: 100%;
+  display: block;
+  /* Keep transforms from creating a layout shift that covers the bottom */
+  margin: 0;
+  box-sizing: border-box;
 }
 
-.skm-assistive-third {
+.skm-stage-anchor > .assistive-token.skm-assistive-third {
   z-index: 4;
 }
 
@@ -60,6 +70,12 @@
 .skm-parked-third {
   transform: translate(34%, -18%) rotate(10deg);
   z-index: 3;
+}
+
+.skm-parked-top .card-face,
+.skm-parked-third .card-face {
+  width: 100%;
+  height: 100%;
 }
 
 .skm-hand-caption {

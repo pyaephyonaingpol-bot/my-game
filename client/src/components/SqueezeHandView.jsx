@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { CardBack, CardFace, FloatingAssistiveToken } from './Card';
+import { useCallback } from 'react';
+import { CardFace, FloatingAssistiveToken } from './Card';
 import { peekKey } from './peekUtils';
 import './SqueezeHandView.css';
 
@@ -10,9 +10,9 @@ function isCardPeeked(seatIndex, cardIndex, card, peekedMap) {
 
 /**
  * Rule-accurate stack:
- * - Bottom card: fixed, non-interactive, hidden until the top card is dragged away
- * - Top card: AssistiveTouch free-drag with full face (no bottom-right index)
- * - After the top (2nd) card is dragged, Hit/Stay/Clear unlocks
+ * - Bottom card: fixed face-up first card (always visible underneath)
+ * - Top card: AssistiveTouch free-drag — sliding it reveals the bottom in real time
+ * - After the top (2nd) card is dragged away, Hit/Stay/Clear unlocks
  */
 export function SqueezeHandView({
   cards,
@@ -23,7 +23,6 @@ export function SqueezeHandView({
   revealAll = false,
 }) {
   const hand = Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : [];
-  const [bottomExposed, setBottomExposed] = useState(false);
 
   const markPeeked = useCallback(
     (index, card) => {
@@ -45,13 +44,11 @@ export function SqueezeHandView({
   const thirdPeeked =
     !thirdCard || revealAll || isCardPeeked(seatIndex, 2, thirdCard, peekedMap);
 
-  const showBottomFace = revealAll || bottomExposed || firstPeeked;
   const decisionReady = secondCard ? secondPeeked : firstPeeked;
 
   const onTopDragAway = () => {
-    // Dragging the top (2nd) AssistiveTouch card exposes the fixed bottom card
-    // and completes the second-card reveal → unlocks Hit / Stay / Clear.
-    setBottomExposed(true);
+    // Bottom face is already painted underneath for real-time peek while dragging.
+    // Crossing the drag threshold unlocks Hit / Stay / Clear.
     markPeeked(0, firstCard);
     if (secondCard) markPeeked(1, secondCard);
   };
@@ -63,24 +60,16 @@ export function SqueezeHandView({
   return (
     <div className={`skm-hand-view ${thirdCard ? 'is-triple' : 'is-pair'}`}>
       <div className="skm-stage-anchor" aria-label="Card stack">
-        {/* BOTTOM — fixed, non-draggable, non-clickable */}
+        {/* BOTTOM — fixed face-up first card; always visible under the sliding top */}
         <div className="skm-fixed-bottom" aria-hidden="true">
-          {secondCard ? (
-            showBottomFace ? (
-              <CardFace card={firstCard} size="squeeze" className="skm-fixed-face" />
-            ) : (
-              <CardBack className="skm-fixed-back" />
-            )
-          ) : (
-            <CardBack className="skm-fixed-back" />
-          )}
+          <CardFace card={firstCard} size="squeeze" className="skm-fixed-face" />
         </div>
 
-        {/* TOP — AssistiveTouch free drag (2nd card with suits/values, no BR index) */}
-        {secondCard && !revealAll && (
+        {/* TOP — AssistiveTouch free drag (2nd card). Moving it reveals bottom immediately. */}
+        {secondCard && !revealAll && !secondPeeked && (
           <FloatingAssistiveToken
             className="skm-assistive-top"
-            disabled={!active || secondPeeked}
+            disabled={!active}
             dragAwayThreshold={64}
             onDragAway={onTopDragAway}
           >
@@ -88,7 +77,7 @@ export function SqueezeHandView({
           </FloatingAssistiveToken>
         )}
 
-        {secondCard && secondPeeked && !thirdCard && (
+        {secondCard && (secondPeeked || revealAll) && (
           <div className="skm-parked-top">
             <CardFace card={secondCard} size="squeeze" />
           </div>
@@ -113,10 +102,11 @@ export function SqueezeHandView({
           </div>
         )}
 
-        {!secondCard && (
+        {/* Single-card hand: one AssistiveTouch face over the same fixed face (identity) */}
+        {!secondCard && !revealAll && !firstPeeked && (
           <FloatingAssistiveToken
             className="skm-assistive-top"
-            disabled={!active || firstPeeked}
+            disabled={!active}
             dragAwayThreshold={64}
             onDragAway={() => markPeeked(0, firstCard)}
           >

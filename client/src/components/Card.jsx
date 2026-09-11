@@ -3,25 +3,46 @@ import { parseCard, suitClass } from './cardUtils';
 import { SuitIcon } from './SuitIcon';
 import './Card.css';
 
-/** Rank/suit only at top-left — never mirrored on the bottom-right. */
-function CardCorner({ rank, suit }) {
+/** Rank + suit stacked at top-left only — never mirrored on the bottom-right. */
+function CardCorner({ rank, suit, suitSize }) {
   return (
     <span className="card-corner card-corner-tl">
       <span className="card-rank">{rank}</span>
-      <SuitIcon suit={suit} className="card-suit-icon" size={14} />
+      <SuitIcon suit={suit} className="card-suit-icon" size={suitSize} />
     </span>
   );
 }
 
+function cornerSuitSize(size) {
+  if (size === 'squeeze') return 18;
+  if (size === 'modal') return 16;
+  if (size === 'seat') return 9;
+  return 12;
+}
+
+function pipSuitSize(size) {
+  if (size === 'squeeze') return 64;
+  if (size === 'modal') return 48;
+  if (size === 'seat') return 18;
+  return 28;
+}
+
+/**
+ * Standard playing-card face:
+ * - Red hearts/diamonds, black clubs/spades
+ * - Rank + suit only in the top-left corner
+ * - Large center suit pip (no bottom-right indices)
+ */
 export function CardFace({ card, className = '', style, size = 'default', cornerOnly = false }) {
   if (!card || card === 'back') return null;
   const { rank, suit } = parseCard(card);
+  const color = suitClass(card);
 
   return (
     <span
       className={[
         'card-face',
-        suitClass(card),
+        color,
         size !== 'default' ? `card-${size}` : '',
         cornerOnly ? 'card-corner-only' : '',
         className,
@@ -29,11 +50,15 @@ export function CardFace({ card, className = '', style, size = 'default', corner
         .filter(Boolean)
         .join(' ')}
       style={style}
+      data-suit={suit}
+      data-rank={rank}
+      aria-label={`${rank} of ${suit}`}
     >
-      <CardCorner rank={rank} suit={suit} />
+      <span className="card-face-inner" aria-hidden="true" />
+      <CardCorner rank={rank} suit={suit} suitSize={cornerSuitSize(size)} />
       {!cornerOnly && (
         <span className="card-pip" aria-hidden="true">
-          <SuitIcon suit={suit} className="card-pip-icon" size={size === 'squeeze' ? 52 : 36} />
+          <SuitIcon suit={suit} className="card-pip-icon" size={pipSuitSize(size)} />
         </span>
       )}
     </span>
@@ -172,7 +197,7 @@ export function FloatingAssistiveToken({
   return (
     <div
       className={`assistive-token ${dragging ? 'is-dragging' : ''} ${className}`.trim()}
-      style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
+      style={{ transform: `translate3d(${pos.x}px, ${pos.y}px, 0)` }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
