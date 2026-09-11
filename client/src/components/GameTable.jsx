@@ -66,7 +66,6 @@ export function GameTable({
   const canHit = Boolean(room.canHit);
   const canStay = Boolean(room.canStay);
   const inPlay = roundPhase === 'drawing' || roundPhase === 'ready' || roundPhase === 'dealt';
-  const naturalRound = Boolean(room.naturalRound);
   const myHandCards = Array.isArray(room.myHand?.cards) ? room.myHand.cards : [];
   const myCardsPeeked = isHandFullyPeeked(mySeatIndex, myHandCards, peekedCards);
 
@@ -321,11 +320,6 @@ export function GameTable({
             </div>
           )}
 
-          {inPlay && !showdownActive && naturalRound && myCardsPeeked && (
-            <div className="table-natural-banner">
-              Natural round — Auto 8/9 stands · no third card
-            </div>
-          )}
 
           {showdownActive && (
             <div className="table-showdown-summary">
@@ -550,13 +544,6 @@ export function GameTable({
                     </span>
                   </div>
                 )}
-                {!atShowdown &&
-                  handInfo?.natural &&
-                  (!isMySeat || myCardsPeeked || !peekEnabled) && (
-                    <div className="natural-badge" title="Natural 8/9 — no third card">
-                      {handInfo.label || 'NATURAL'}
-                    </div>
-                  )}
 
                 <div className="seat-name">
                   {slot.occupied ? (
@@ -613,9 +600,7 @@ export function GameTable({
                       ? 'Hit'
                       : decision === 'forfeit'
                         ? 'Cleared'
-                        : decision === 'autoshan'
-                          ? 'Stay'
-                          : 'Stay'}
+                        : 'Stay'}
                   </div>
                 )}
 
@@ -715,9 +700,6 @@ export function GameTable({
           <span className="muted-inline">Waiting on {room.pendingDecisions} player(s)…</span>
         )}
 
-        {naturalRound && roundPhase === 'ready' && myCardsPeeked && (
-          <span className="hand-label-inline natural-inline">Natural round ready to settle</span>
-        )}
 
         {room.myHand?.label &&
           inPlay &&

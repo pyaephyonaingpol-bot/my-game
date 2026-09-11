@@ -25,7 +25,7 @@ const MAX_CARDS = 3;
 /**
  * Shan Koe Mee state machine (Bank / Dealer rules):
  *   waiting  → Bank deals exactly 2 cards
- *   drawing  → Hit/Stay (AutoShan 8/9 auto-stays)
+ *   drawing  → Hit/Stay/Clear (manual only — 8/9 never auto-stays)
  *   ready    → players bet vs Bank; Bank settles showdown
  *   waiting  → after player-vs-bank payouts; Bank rotates every 5 rounds
  *              (၅ ခါ ၁ bank ပြောင်း) clockwise by seat — room/balances kept
@@ -123,8 +123,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       }
 
       const revealed = room.game.revealed;
-      const autoShan = isAutoShan(cards);
-      const evaluation = revealed || autoShan ? evaluateShanKoeMeeHand(cards) : null;
+      // 8/9 is scoring-only — never publish natural labels or auto-stand before reveal.
+      const evaluation = revealed ? evaluateShanKoeMeeHand(cards) : null;
+      const autoShan = revealed ? isAutoShan(cards) : false;
 
       playerHands.push({
         playerId,
@@ -132,7 +133,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         seatIndex: seatIndexForPlayer(room, playerId),
         cardCount: cards.length,
         cards: revealed ? cards.map(formatCard) : null,
-        label: revealed ? evaluation?.label || null : autoShan ? (evaluation.points === 9 ? 'Natural 9' : 'Natural 8') : null,
+        label: revealed ? evaluation?.label || null : null,
         points: revealed ? evaluation?.points ?? null : null,
         decision,
         autoShan,
@@ -144,10 +145,6 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
     const pendingCount = [...room.game.decisions.values()].filter(
       (d) => d === 'pending',
-    ).length;
-
-    const naturalCount = seatedPlayers(room).filter(({ playerId }) =>
-      isAutoShan(room.game.hands.get(playerId) || []),
     ).length;
 
     return {
@@ -167,8 +164,9 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       totalAgainstBank: fromCents(room.potCents),
       initialCards: INITIAL_CARDS,
       maxCards: MAX_CARDS,
-      naturalCount,
-      naturalRound: inPlay && naturalCount > 0 && pendingCount === 0,
+      naturalCount: 0,
+      // Never flag a "natural round" that implies auto-stand / no third card.
+      naturalRound: false,
       suitPowerOrder: '♠ > ♥ > ♦ > ♣',
     };
   }

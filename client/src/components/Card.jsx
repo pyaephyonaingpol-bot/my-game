@@ -3,7 +3,7 @@ import { parseCard, suitClass } from './cardUtils';
 import { SuitIcon } from './SuitIcon';
 import './Card.css';
 
-/** Rank + suit stacked at top-left only — never mirrored on the bottom-right. */
+/** Rank + suit at top-left only — never mirrored on the bottom-right. */
 function CardCorner({ rank, suit, suitSize }) {
   return (
     <span className="card-corner card-corner-tl">
@@ -14,90 +14,90 @@ function CardCorner({ rank, suit, suitSize }) {
 }
 
 function cornerSuitSize(size) {
-  if (size === 'squeeze') return 18;
-  if (size === 'modal') return 16;
-  if (size === 'seat') return 9;
-  return 12;
+  if (size === 'squeeze') return 16;
+  if (size === 'modal') return 14;
+  if (size === 'seat') return 8;
+  return 11;
 }
 
 /**
- * Classic French-deck pip coordinates (percent of pip field).
- * Bottom-half pips are flipped 180° like real cards.
- * Ace uses one large center pip; face cards use a large court glyph.
+ * Classic French-deck pip coordinates (% of pip field).
+ * Lower-half pips are rotated 180° like real cards.
+ * No overlapping stacks — each pip has its own slot.
  */
 const PIP_LAYOUTS = {
   A: [{ x: 50, y: 50, large: true }],
   2: [
-    { x: 50, y: 16 },
-    { x: 50, y: 84, flip: true },
+    { x: 50, y: 18 },
+    { x: 50, y: 82, flip: true },
   ],
   3: [
-    { x: 50, y: 16 },
+    { x: 50, y: 18 },
     { x: 50, y: 50 },
-    { x: 50, y: 84, flip: true },
+    { x: 50, y: 82, flip: true },
   ],
   4: [
-    { x: 28, y: 16 },
-    { x: 72, y: 16 },
-    { x: 28, y: 84, flip: true },
-    { x: 72, y: 84, flip: true },
+    { x: 30, y: 18 },
+    { x: 70, y: 18 },
+    { x: 30, y: 82, flip: true },
+    { x: 70, y: 82, flip: true },
   ],
   5: [
-    { x: 28, y: 16 },
-    { x: 72, y: 16 },
+    { x: 30, y: 18 },
+    { x: 70, y: 18 },
     { x: 50, y: 50 },
-    { x: 28, y: 84, flip: true },
-    { x: 72, y: 84, flip: true },
+    { x: 30, y: 82, flip: true },
+    { x: 70, y: 82, flip: true },
   ],
   6: [
-    { x: 28, y: 16 },
-    { x: 72, y: 16 },
-    { x: 28, y: 50 },
-    { x: 72, y: 50 },
-    { x: 28, y: 84, flip: true },
-    { x: 72, y: 84, flip: true },
+    { x: 30, y: 18 },
+    { x: 70, y: 18 },
+    { x: 30, y: 50 },
+    { x: 70, y: 50 },
+    { x: 30, y: 82, flip: true },
+    { x: 70, y: 82, flip: true },
   ],
   7: [
-    { x: 28, y: 16 },
-    { x: 72, y: 16 },
-    { x: 50, y: 33 },
-    { x: 28, y: 50 },
-    { x: 72, y: 50 },
-    { x: 28, y: 84, flip: true },
-    { x: 72, y: 84, flip: true },
+    { x: 30, y: 16 },
+    { x: 70, y: 16 },
+    { x: 50, y: 34 },
+    { x: 30, y: 50 },
+    { x: 70, y: 50 },
+    { x: 30, y: 84, flip: true },
+    { x: 70, y: 84, flip: true },
   ],
   8: [
-    { x: 28, y: 16 },
-    { x: 72, y: 16 },
-    { x: 50, y: 33 },
-    { x: 28, y: 50 },
-    { x: 72, y: 50 },
-    { x: 50, y: 67, flip: true },
-    { x: 28, y: 84, flip: true },
-    { x: 72, y: 84, flip: true },
+    { x: 30, y: 16 },
+    { x: 70, y: 16 },
+    { x: 50, y: 34 },
+    { x: 30, y: 50 },
+    { x: 70, y: 50 },
+    { x: 50, y: 66, flip: true },
+    { x: 30, y: 84, flip: true },
+    { x: 70, y: 84, flip: true },
   ],
   9: [
-    { x: 28, y: 14 },
-    { x: 72, y: 14 },
-    { x: 28, y: 36 },
-    { x: 72, y: 36 },
+    { x: 30, y: 14 },
+    { x: 70, y: 14 },
+    { x: 30, y: 36 },
+    { x: 70, y: 36 },
     { x: 50, y: 50 },
-    { x: 28, y: 64, flip: true },
-    { x: 72, y: 64, flip: true },
-    { x: 28, y: 86, flip: true },
-    { x: 72, y: 86, flip: true },
+    { x: 30, y: 64, flip: true },
+    { x: 70, y: 64, flip: true },
+    { x: 30, y: 86, flip: true },
+    { x: 70, y: 86, flip: true },
   ],
   10: [
-    { x: 28, y: 12 },
-    { x: 72, y: 12 },
-    { x: 50, y: 24 },
-    { x: 28, y: 36 },
-    { x: 72, y: 36 },
-    { x: 28, y: 64, flip: true },
-    { x: 72, y: 64, flip: true },
-    { x: 50, y: 76, flip: true },
-    { x: 28, y: 88, flip: true },
-    { x: 72, y: 88, flip: true },
+    { x: 30, y: 12 },
+    { x: 70, y: 12 },
+    { x: 50, y: 26 },
+    { x: 30, y: 38 },
+    { x: 70, y: 38 },
+    { x: 30, y: 62, flip: true },
+    { x: 70, y: 62, flip: true },
+    { x: 50, y: 74, flip: true },
+    { x: 30, y: 88, flip: true },
+    { x: 70, y: 88, flip: true },
   ],
 };
 
@@ -105,27 +105,28 @@ const FACE_RANKS = new Set(['J', 'Q', 'K']);
 
 function pipIconSize(size, { large = false, dense = false } = {}) {
   if (size === 'squeeze') {
-    if (large) return 64;
-    return dense ? 20 : 26;
+    if (large) return 56;
+    return dense ? 18 : 22;
   }
   if (size === 'modal') {
-    if (large) return 48;
-    return dense ? 15 : 20;
+    if (large) return 40;
+    return dense ? 14 : 18;
   }
   if (size === 'seat') {
-    if (large) return 16;
-    return dense ? 6 : 8;
+    if (large) return 14;
+    return dense ? 5 : 7;
   }
-  if (large) return 28;
-  return dense ? 9 : 12;
+  if (large) return 24;
+  return dense ? 8 : 11;
 }
 
 function CardPips({ rank, suit, size }) {
+  // Face cards: one clean centered court letter + suit — no stacked clutter.
   if (FACE_RANKS.has(rank)) {
     const iconSize = pipIconSize(size, { large: true });
     return (
       <span className="card-pips card-pips-face" aria-hidden="true">
-        <span className="card-pip card-pip-large" style={{ left: '50%', top: '50%' }}>
+        <span className="card-pip card-pip-court" style={{ left: '50%', top: '52%' }}>
           <span className="card-face-glyph">{rank}</span>
           <SuitIcon suit={suit} className="card-pip-icon" size={iconSize} />
         </span>
@@ -135,7 +136,7 @@ function CardPips({ rank, suit, size }) {
 
   const layout = PIP_LAYOUTS[rank] || PIP_LAYOUTS.A;
   const dense = layout.length >= 9;
-  const iconSize = pipIconSize(size, { large: layout[0]?.large, dense });
+  const iconSize = pipIconSize(size, { large: Boolean(layout[0]?.large), dense });
 
   return (
     <span className={`card-pips card-pips-${rank}`} aria-hidden="true">
@@ -161,8 +162,8 @@ function CardPips({ rank, suit, size }) {
 /**
  * Standard playing-card face:
  * - Red hearts/diamonds, black clubs/spades
- * - Rank + suit only in the top-left corner (no bottom-right indices)
- * - Classic pip layout in the center matching the card value
+ * - Rank + suit only in the top-left (no bottom-right indices)
+ * - Classic spaced pip layout for A–10; clean court glyph for J/Q/K
  */
 export function CardFace({ card, className = '', style, size = 'default', cornerOnly = false }) {
   if (!card || card === 'back') return null;
@@ -232,20 +233,19 @@ export function CardBack({
   );
 }
 
-function clamp(n, min, max) {
-  return Math.min(max, Math.max(min, n));
-}
-
 /**
- * AssistiveTouch free-drag token.
- * Moves smoothly anywhere on screen. Optional onDragAway when pulled far from origin.
+ * True AssistiveTouch free-drag cover.
+ * - Full freedom: no snap-back, no viewport clamp that blocks off-screen travel
+ * - Reveal commits ONLY when the cover is dragged mostly off-screen
+ * - Never auto-completes early on a short drag
  */
 export function FloatingAssistiveToken({
   children,
   className = '',
   disabled = false,
   initial = { x: 0, y: 0 },
-  dragAwayThreshold = 72,
+  /** Fraction of viewport the cover must travel before reveal commits (default ~42%). */
+  offScreenRatio = 0.42,
   onDragAway,
 }) {
   const draggingRef = useRef(false);
@@ -263,6 +263,14 @@ export function FloatingAssistiveToken({
     },
     [],
   );
+
+  const isOffScreen = (x, y) => {
+    const vw = window.innerWidth || 1;
+    const vh = window.innerHeight || 1;
+    const needX = vw * offScreenRatio;
+    const needY = vh * offScreenRatio;
+    return Math.abs(x - initial.x) >= needX || Math.abs(y - initial.y) >= needY;
+  };
 
   const onPointerDown = (e) => {
     if (disabled) return;
@@ -293,20 +301,15 @@ export function FloatingAssistiveToken({
       const point = pendingRef.current;
       if (!point || !draggingRef.current) return;
 
+      // Unclamped free travel — cover can leave the screen entirely.
       const next = {
         x: startRef.current.ox + (point.x - startRef.current.x),
         y: startRef.current.oy + (point.y - startRef.current.y),
       };
-      const margin = 40;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      next.x = clamp(next.x, -vw / 2 + margin, vw / 2 - margin);
-      next.y = clamp(next.y, -vh / 2 + margin, vh / 2 - margin);
       posRef.current = next;
       setPos(next);
 
-      const dist = Math.hypot(next.x - initial.x, next.y - initial.y);
-      if (!awayFiredRef.current && dist >= dragAwayThreshold) {
+      if (!awayFiredRef.current && isOffScreen(next.x, next.y)) {
         awayFiredRef.current = true;
         onDragAway?.();
       }
@@ -327,6 +330,8 @@ export function FloatingAssistiveToken({
     } catch {
       /* ignore */
     }
+    // No snap-back and no early auto-complete on release.
+    // If the cover is not yet off-screen, it stays wherever the user left it.
   };
 
   return (
@@ -352,7 +357,7 @@ export function Card({
   cornerOnly = false,
 }) {
   if (face === 'back' || card === 'back') {
-    return <CardBack className={className} style={style} />;
+    return <CardBack className={className} style={style} size={size} />;
   }
   return (
     <CardFace

@@ -74,12 +74,12 @@
   margin-top: 1px;
 }
 
-/* Center pip field — classic suit counts; no bottom-right index */
+/* Center pip field — classic suit counts; clear of TL index; no bottom-right index */
 .card-pips {
   position: absolute;
-  left: 14%;
-  right: 10%;
-  top: 16%;
+  left: 18%;
+  right: 12%;
+  top: 20%;
   bottom: 10%;
   pointer-events: none;
   z-index: 1;
@@ -103,16 +103,18 @@
   display: block;
 }
 
-.card-pips-face .card-pip-large {
-  gap: 2px;
+.card-pips-face .card-pip-court {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 
 .card-face-glyph {
-  font-size: 1.15em;
+  font-size: 1.35em;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
-  margin-bottom: 2px;
 }
 
 /* Default table / fly size (~poker card proportions) */

@@ -14,13 +14,12 @@
   position: relative;
   width: min(44vw, 196px);
   height: min(62vw, 276px);
-  /* Create a stacking context so absolute layers paint correctly */
   isolation: isolate;
 }
 
-/* Bottom / third face — permanently fixed, ignores pointer input, always face-up */
-.skm-fixed-bottom,
-.skm-fixed-third {
+/* Fixed faces under the active cover */
+.skm-fixed-face-slot,
+.skm-under-cover {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -29,12 +28,10 @@
   -webkit-user-select: none;
 }
 
-/* Third face sits under the CardBack cover (above parked 2nd card) */
-.skm-fixed-third {
-  z-index: 3;
+.skm-under-cover {
+  z-index: 2;
 }
 
-.skm-fixed-back,
 .skm-fixed-face,
 .skm-assistive-face {
   width: 100% !important;
@@ -43,43 +40,45 @@
 }
 
 /*
- * Top AssistiveTouch card — must stay absolute over the fixed bottom.
- * Override .assistive-token { position: relative } so sliding the top
- * card reveals the fixed face underneath in real time.
+ * AssistiveTouch CardBack cover — absolute over the face.
+ * Override .assistive-token { position: relative }.
  */
-.skm-stage-anchor > .assistive-token.skm-assistive-top,
-.skm-stage-anchor > .assistive-token.skm-assistive-third {
+.skm-stage-anchor > .assistive-token.skm-assistive-cover {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 6;
   width: 100%;
   height: 100%;
   display: block;
-  /* Keep transforms from creating a layout shift that covers the bottom */
   margin: 0;
   box-sizing: border-box;
 }
 
-/* CardBack cover for the 3rd card — highest layer until the user drags it away */
-.skm-stage-anchor > .assistive-token.skm-assistive-third {
-  z-index: 5;
-}
-
-.skm-parked-top,
+/* Previously revealed cards fan out so the active cover stays centered */
+.skm-parked-first,
+.skm-parked-second,
 .skm-parked-third {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 1;
   pointer-events: none;
+}
+
+.skm-parked-first {
+  transform: translate(-18%, 8%) rotate(-6deg);
+}
+
+.skm-parked-second {
   transform: translate(22%, -12%) rotate(7deg);
 }
 
 .skm-parked-third {
   transform: translate(34%, -18%) rotate(10deg);
-  z-index: 3;
+  z-index: 2;
 }
 
-.skm-parked-top .card-face,
+.skm-parked-first .card-face,
+.skm-parked-second .card-face,
 .skm-parked-third .card-face {
   width: 100%;
   height: 100%;
