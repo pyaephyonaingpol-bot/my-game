@@ -29,11 +29,16 @@
 }
 
 .card-face.red {
-  color: #c41e3a;
+  color: #d40000;
 }
 
 .card-face.black {
-  color: #111827;
+  color: #1a1a1a;
+}
+
+.suit-icon {
+  display: block;
+  flex-shrink: 0;
 }
 
 /* Top-left index only — bottom-right indices are intentionally omitted */
