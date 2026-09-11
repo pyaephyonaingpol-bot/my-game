@@ -166,7 +166,7 @@ export function SqueezeCard({
           card={card}
           size="squeeze"
           className="skm-squeeze-face"
-          cornerOnly={!peeked || lines < FULL_PEEK_LINES}
+          cornerOnly={!peeked}
         />
       </div>
 
