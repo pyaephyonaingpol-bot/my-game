@@ -75,6 +75,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     return list;
   }, [room.players, socketId]);
   const turnPlayer = players.find((p) => p.id === ludo.turnPlayerId);
+  const turnColor = ludo.colors?.[ludo.turnPlayerId] || myColor || 'red';
   const canRoll =
     isMyTurn && pendingRoll == null && !diceSpin && !(winnerId && ludo.rankings?.includes(socketId));
 
