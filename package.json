@@ -10,7 +10,7 @@
     "start": "node server.js",
     "client": "npm run dev --prefix client",
     "build": "npm run build --prefix client",
-    "test": "node games/shanKoeMeeHands.test.js && node games/shanKoeMee.integration.test.js && node games/multiGame.test.js && node games/ludo.test.js && node client/src/auth/auth.smoke.test.js && node client/src/lib/roomRealtime.smoke.test.js && node client/src/components/ludoBoardLayout.smoke.test.js && node client/src/components/peekUtils.smoke.test.js"
+    "test": "node games/shanKoeMeeHands.test.js && node games/shanKoeMee.integration.test.js && node games/multiGame.test.js && node games/ludo.test.js && node client/src/auth/auth.smoke.test.js && node client/src/auth/ageGate.smoke.test.js && node client/src/lib/roomRealtime.smoke.test.js && node client/src/lib/nav.smoke.test.js && node client/src/components/ludoBoardLayout.smoke.test.js && node client/src/components/peekUtils.smoke.test.js"
   },
   "keywords": [],
   "author": "",
