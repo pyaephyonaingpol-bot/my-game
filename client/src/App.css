@@ -102,6 +102,18 @@
   padding: 7px 12px;
 }
 
+.history-btn,
+.mute-btn {
+  flex-shrink: 0;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+
+.mute-btn {
+  min-width: 4.5rem;
+}
+
 .room-error {
   margin: 0;
   border-radius: 0;
@@ -499,5 +511,11 @@
 
   .leave-btn {
     margin-left: auto;
+  }
+
+  .history-btn,
+  .mute-btn {
+    padding: 6px 8px;
+    font-size: 0.72rem;
   }
 }

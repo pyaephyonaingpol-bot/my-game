@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseCard, suitClass } from './cardUtils';
 import { SuitIcon } from './SuitIcon';
+import { fx, unlockAudio } from '../fx';
 import './Card.css';
 
 /** Rank + suit at top-left only — never mirrored on the bottom-right. */
@@ -254,6 +255,7 @@ export function FloatingAssistiveToken({
   const rafRef = useRef(0);
   const pendingRef = useRef(null);
   const awayFiredRef = useRef(false);
+  const lastSlideAt = useRef(0);
   const [pos, setPos] = useState(initial);
   const [dragging, setDragging] = useState(false);
 
@@ -278,6 +280,9 @@ export function FloatingAssistiveToken({
 
     draggingRef.current = true;
     setDragging(true);
+    unlockAudio();
+    fx.slide();
+    lastSlideAt.current = Date.now();
     startRef.current = {
       x: e.clientX,
       y: e.clientY,
@@ -309,8 +314,15 @@ export function FloatingAssistiveToken({
       posRef.current = next;
       setPos(next);
 
+      const now = Date.now();
+      if (now - lastSlideAt.current > 140) {
+        lastSlideAt.current = now;
+        fx.slide();
+      }
+
       if (!awayFiredRef.current && isOffScreen(next.x, next.y)) {
         awayFiredRef.current = true;
+        fx.reveal();
         onDragAway?.();
       }
     });

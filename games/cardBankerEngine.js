@@ -6,6 +6,7 @@ const {
   fromCents,
   occupiedSeats,
 } = require('./GameEngine');
+const { seatIndexForPlayer } = require('./tableSeats');
 
 class CardBankerEngine extends GameEngine {
   constructor(gameType) {
@@ -144,6 +145,7 @@ class CardBankerEngine extends GameEngine {
         data: {
           gameType: this.gameType,
           playerId: socket.id,
+          seatIndex: seatIndexForPlayer(room, socket.id),
           amount: fromCents(amountCents),
           pot: fromCents(room.potCents),
         },

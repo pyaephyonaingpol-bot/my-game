@@ -320,8 +320,41 @@ function joinMatchRoom(socket, room, playerName) {
   return room;
 }
 
-function getCurrentRoom(socket) {
-  const roomId = playerRoom.get(socket.id);
+function bindSocketToRoom(socket, roomId) {
+  if (!roomId || !socket) return false;
+  const room = rooms.get(roomId);
+  if (!room?.players.has(socket.id)) return false;
+  playerRoom.set(socket.id, roomId);
+  try {
+    socket.join(roomId);
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
+/** Resolve the caller's room, softly rebinding if the socket map was dropped mid-session. */
+function getCurrentRoom(socket, hint = {}) {
+  let roomId = playerRoom.get(socket.id);
+
+  if (!roomId) {
+    const hinted = typeof hint.roomId === 'string' ? hint.roomId.trim() : '';
+    if (hinted && bindSocketToRoom(socket, hinted)) {
+      roomId = hinted;
+    }
+  }
+
+  // Last resort: socket still sits in a room.players map but playerRoom was cleared.
+  if (!roomId) {
+    for (const [id, room] of rooms) {
+      if (room.players.has(socket.id)) {
+        bindSocketToRoom(socket, id);
+        roomId = id;
+        break;
+      }
+    }
+  }
+
   if (!roomId) return { error: 'You are not in a room.' };
   const room = rooms.get(roomId);
   if (!room) return { error: 'Room not found.' };
@@ -363,9 +396,12 @@ function dispatchGameAction(socket, action, payload = {}, ack) {
     if (typeof ack === 'function') ack({ event, ...data });
   };
 
-  const current = getCurrentRoom(socket);
+  const current = getCurrentRoom(socket, payload);
   if (current.error) {
-    reply('room:error', { message: current.error });
+    reply('room:error', {
+      message: current.error,
+      recoverable: /not in a room/i.test(current.error),
+    });
     return;
   }
 
