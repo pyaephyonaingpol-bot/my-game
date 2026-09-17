@@ -14,6 +14,7 @@ import {
   resolveRejoinTarget,
 } from './lib/roomRealtime';
 import { fx, isMuted, toggleMuted, unlockAudio } from './fx';
+import { SiteFooter } from './pages/SiteChrome.jsx';
 import './App.css';
 
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
@@ -621,7 +622,7 @@ function App() {
         <>
           <header className="topbar lobby-hero">
             <div>
-              <p className="lobby-kicker">Multiplayer tables</p>
+              <p className="lobby-kicker">Adult club · 18+</p>
               <h1>Game Platform</h1>
               <p className="subtitle">
                 Shan Koe Mee, Texas Hold&apos;em, and classic Ludo — one lobby, stable seats.
@@ -783,6 +784,8 @@ function App() {
               </button>
             </form>
           </section>
+
+          <SiteFooter />
         </>
       )}
 
