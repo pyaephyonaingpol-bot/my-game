@@ -17,12 +17,12 @@ export const PATHS = {
 export const LEGAL_SLUGS = ['about', 'faq', 'terms', 'privacy', 'support', 'responsible-gaming'];
 
 export const FOOTER_LINKS = [
-  { path: PATHS.about, label: 'About', labelMy: 'အကြောင်း' },
-  { path: PATHS.faq, label: 'FAQ', labelMy: 'မေးလေ့ရှိသည်များ' },
-  { path: PATHS.terms, label: 'Terms', labelMy: 'စည်းကမ်း' },
-  { path: PATHS.privacy, label: 'Privacy', labelMy: 'ကိုယ်ရေး' },
-  { path: PATHS.support, label: 'Support', labelMy: 'အကူအညီ' },
-  { path: PATHS.responsible, label: '18+ / Responsible play', labelMy: '၁၈+ တာဝန်ရှိကစားခြင်း' },
+  { path: PATHS.about, key: 'about', label: 'About', labelMy: 'အကြောင်း' },
+  { path: PATHS.faq, key: 'faq', label: 'FAQ', labelMy: 'မေးလေ့ရှိသည်များ' },
+  { path: PATHS.terms, key: 'terms', label: 'Terms', labelMy: 'စည်းကမ်း' },
+  { path: PATHS.privacy, key: 'privacy', label: 'Privacy', labelMy: 'ကိုယ်ရေး' },
+  { path: PATHS.support, key: 'support', label: 'Support', labelMy: 'အကူအညီ' },
+  { path: PATHS.responsible, key: 'responsible', label: '18+ / Responsible play', labelMy: '၁၈+ တာဝန်ရှိကစားခြင်း' },
 ];
 
 export function normalizePath(pathname) {

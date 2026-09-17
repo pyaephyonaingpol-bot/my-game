@@ -53,6 +53,13 @@
   color: #9aa6c8;
 }
 
+.site-header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
 .site-nav {
   display: flex;
   flex-wrap: wrap;
@@ -100,7 +107,7 @@
 
 .site-footer-age span {
   display: inline-block;
-  margin-right: 8px;
+  margin-inline-end: 8px;
   padding: 1px 7px;
   border-radius: 6px;
   background: #d4af37;

@@ -11,7 +11,7 @@
     "client": "npm run dev --prefix client",
     "build": "npm run build --prefix client",
     "wallet:seed": "node wallet/generateMasterSeed.mjs",
-    "test": "node games/shanKoeMeeHands.test.js && node games/shanKoeMee.integration.test.js && node games/multiGame.test.js && node games/ludo.test.js && node client/src/auth/auth.smoke.test.js && node client/src/auth/ageGate.smoke.test.js && node client/src/lib/roomRealtime.smoke.test.js && node client/src/lib/nav.smoke.test.js && node client/src/components/ludoBoardLayout.smoke.test.js && node client/src/components/peekUtils.smoke.test.js && node wallet/hdWallet.test.mjs && node wallet/service.test.mjs && node client/src/lib/tronWallet.smoke.test.js && node client/src/components/cardUtils.smoke.test.js"
+    "test": "node games/shanKoeMeeHands.test.js && node games/shanKoeMee.integration.test.js && node games/multiGame.test.js && node games/ludo.test.js && node client/src/auth/auth.smoke.test.js && node client/src/auth/ageGate.smoke.test.js && node client/src/lib/roomRealtime.smoke.test.js && node client/src/lib/nav.smoke.test.js && node client/src/i18n/i18n.smoke.test.js && node client/src/components/ludoBoardLayout.smoke.test.js && node client/src/components/peekUtils.smoke.test.js && node wallet/hdWallet.test.mjs && node wallet/service.test.mjs && node client/src/lib/tronWallet.smoke.test.js && node client/src/components/cardUtils.smoke.test.js"
   },
   "keywords": [],
   "author": "",
