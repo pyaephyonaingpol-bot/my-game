@@ -70,11 +70,14 @@
 
 .squeeze-modal-hint {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.7);
+  text-align: center;
+  max-width: 36ch;
+  line-height: 1.4;
 }
 
 .squeeze-modal-scrim.is-static {
