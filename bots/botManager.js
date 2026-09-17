@@ -100,7 +100,8 @@ function scheduleBotActions(room, applyEngineResult) {
 
   if (room.gameType === 'Ludo') {
     const turnId = room.game?.turnPlayerId;
-    if (!turnId || !isBot(turnId) || room.game?.winnerId === turnId) return;
+    if (!turnId || !isBot(turnId)) return;
+    if (room.game?.rankings?.includes(turnId)) return;
 
     if (room.game.pendingRoll != null) {
       const color = room.game.colors[turnId];
