@@ -8,10 +8,9 @@ import './SqueezeModal.css';
 const RESULT_DWELL_MS = 2800;
 
 /**
- * Peek modal: two facedown cards stuck together.
- * Bottom stays fixed; top card drags like AssistiveTouch, one card at a time.
- * 2-card 8/9 is AutoShan only if the player presses Finish; Hit draws a 3rd instead.
- * After the 3rd card, Finish has a 20s auto-dismiss.
+ * Peek modal: two cards start 100% stacked.
+ * Scratch the top, flip it face-up beside the pile, then scratch the next covering card.
+ * A Hit 3rd card 100% covers the pile while earlier cards stay visible.
  */
 export function SqueezeModal({
   cards,
@@ -163,9 +162,15 @@ export function SqueezeModal({
     if (myDecision === 'forfeit') return 'Hand cleared';
     if (!fullyPeeked) {
       if (safeCards.length >= 3) {
-        return 'Third card is under the stack — drag only the top card';
+        return 'Second card stays face-up — scratch the third card covering the pile';
       }
-      return 'Cards are face-down and stuck. Bottom stays — drag the top card, one then the other';
+      const peekedCount = safeCards.filter((card, i) =>
+        Boolean(seatPeeked[peekKey(seatIndex, i, card)]),
+      ).length;
+      if (peekedCount >= 1) {
+        return 'First card is flipped — scratch the second covering card';
+      }
+      return 'Two cards are 100% stacked. Scratch the top card first';
     }
     if (afterThird) {
       return finishLeft != null
