@@ -8,7 +8,7 @@ import './GameTable.css';
 
 const TABLE_SEAT_COUNT = 5;
 const DEAL_FLY_MS = 360;
-const CHIP_FLY_MS = 520;
+const CHIP_FLY_MS = 650;
 
 /* Even 5-seat oval (angular step ~72° around the felt). */
 const VISUAL_SEAT_STYLES = [
@@ -115,24 +115,33 @@ export function GameTable({
   }, []);
 
   const spawnChipFlight = useCallback(
-    (amount, fromSeatIndex) => {
+    (amount, fromSeatIndex, { reverse = false, burst = 1 } = {}) => {
       unlockAudio();
-      fx.bet();
-      const id = `chip-${(chipSeq.current += 1)}-${amount}`;
+      if (!reverse) fx.bet();
       const style = seatStyleFor(fromSeatIndex ?? mySeatIndex, mySeatIndex);
-      setFlyingChips((prev) => [
-        ...prev,
-        {
-          id,
-          amount,
-          left: style.left,
-          top: style.top,
-        },
-      ]);
-      const timer = setTimeout(() => {
-        setFlyingChips((prev) => prev.filter((c) => c.id !== id));
-      }, CHIP_FLY_MS);
-      chipTimers.current.push(timer);
+      const count = Math.max(1, Math.min(3, burst || (amount >= 50 ? 3 : 1)));
+      for (let i = 0; i < count; i += 1) {
+        const id = `chip-${(chipSeq.current += 1)}-${amount}-${i}`;
+        const delay = i * 70;
+        const timerStart = setTimeout(() => {
+          setFlyingChips((prev) => [
+            ...prev,
+            {
+              id,
+              amount,
+              left: style.left,
+              top: style.top,
+              reverse,
+              wobble: (i - 1) * 10,
+            },
+          ]);
+          const timerEnd = setTimeout(() => {
+            setFlyingChips((prev) => prev.filter((c) => c.id !== id));
+          }, CHIP_FLY_MS);
+          chipTimers.current.push(timerEnd);
+        }, delay);
+        chipTimers.current.push(timerStart);
+      }
     },
     [mySeatIndex],
   );
@@ -197,17 +206,36 @@ export function GameTable({
         payload.seatIndex ??
         room.players?.find((p) => p.id === payload.playerId)?.seatIndex ??
         mySeatIndex;
-      spawnChipFlight(payload.amount || 10, seat);
+      spawnChipFlight(payload.amount || 10, seat, {
+        burst: Number(payload.amount) >= 50 ? 3 : 1,
+      });
+    };
+    const onRoundResult = (payload = {}) => {
+      const comparisons = payload.comparisons || payload.room?.lastShowdown?.comparisons || [];
+      comparisons.forEach((c, idx) => {
+        if (c.winner !== 'player') return;
+        const seat =
+          room.players?.find((p) => p.id === c.playerId)?.seatIndex ?? mySeatIndex;
+        const timer = setTimeout(() => {
+          spawnChipFlight(Math.max(10, Math.round((c.payoutCents || 1000) / 100)), seat, {
+            reverse: true,
+            burst: 2,
+          });
+        }, idx * 90);
+        chipTimers.current.push(timer);
+      });
     };
     socket.on('game:cardsDealt', onCardsDealt);
     socket.on('game:betPlaced', onBetPlaced);
+    socket.on('game:roundResult', onRoundResult);
     return () => {
       socket.off('game:cardsDealt', onCardsDealt);
       socket.off('game:betPlaced', onBetPlaced);
+      socket.off('game:roundResult', onRoundResult);
       clearDealTimers();
       clearChipTimers();
     };
-  }, [playDeliveriesClean, clearDealTimers, clearChipTimers, spawnChipFlight, mySeatIndex, room.players]);
+  }, [playDeliveriesClean, clearDealTimers, clearChipTimers, spawnChipFlight, mySeatIndex, room.players, socketId]);
 
   useEffect(() => {
     if (roundPhase === 'waiting') {
@@ -445,10 +473,11 @@ export function GameTable({
         {flyingChips.map((chip) => (
           <div
             key={chip.id}
-            className={`flying-chip chip-${chip.amount}`}
+            className={`flying-chip chip-${chip.amount} ${chip.reverse ? 'is-payout' : ''}`}
             style={{
               '--from-left': chip.left,
               '--from-top': chip.top,
+              '--wobble': `${chip.wobble || 0}px`,
             }}
           >
             ${chip.amount}
@@ -689,14 +718,14 @@ export function GameTable({
           </button>
         )}
 
-        {allowsHit && roundPhase === 'drawing' && !squeezeOpen && (
+        {allowsHit && roundPhase === 'drawing' && (
           <div className="action-row">
             <button
               type="button"
               className="primary"
               disabled={!canHit || (peekEnabled && !myCardsPeeked)}
               onClick={onHit}
-              title={peekEnabled && !myCardsPeeked ? 'Peek your cards first' : undefined}
+              title={peekEnabled && !myCardsPeeked ? 'Squeeze your cards first' : undefined}
             >
               Draw 3rd Card (Hit)
             </button>
@@ -705,7 +734,7 @@ export function GameTable({
               className="ghost"
               disabled={!canStay || (peekEnabled && !myCardsPeeked)}
               onClick={onStay}
-              title={peekEnabled && !myCardsPeeked ? 'Peek your cards first' : undefined}
+              title={peekEnabled && !myCardsPeeked ? 'Squeeze your cards first' : undefined}
             >
               Stand (Stay)
             </button>
@@ -714,7 +743,7 @@ export function GameTable({
               className="ghost danger"
               disabled={(!canStay && !room.canForfeit) || (peekEnabled && !myCardsPeeked)}
               onClick={onForfeit}
-              title={peekEnabled && !myCardsPeeked ? 'Peek your cards first' : 'Clear / give up this hand'}
+              title={peekEnabled && !myCardsPeeked ? 'Squeeze your cards first' : 'Clear / give up this hand'}
             >
               Clear Cards
             </button>
@@ -752,7 +781,7 @@ export function GameTable({
               disabled={iAmBank}
               onClick={() => {
                 unlockAudio();
-                spawnChipFlight(50, mySeatIndex);
+                spawnChipFlight(50, mySeatIndex, { burst: 3 });
                 onBet(50);
               }}
               title={iAmBank ? 'Bank does not bet against itself' : 'Bet against the Bank'}
