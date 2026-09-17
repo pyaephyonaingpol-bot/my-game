@@ -1,5 +1,5 @@
 /**
- * Smoke checks for SKM stacked peek + 20s finish gating (no DOM).
+ * Smoke checks for SKM stacked peek + Finish gating (2-card 8/9 is not timer auto-win).
  * Run: node client/src/components/peekUtils.smoke.test.js
  */
 import assert from 'node:assert/strict';
