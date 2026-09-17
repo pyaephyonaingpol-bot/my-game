@@ -175,6 +175,27 @@ export function startColorAtMainIndex(mainIdx) {
   return null;
 }
 
+/** Which color owns this 13-cell stretch of the shared 52-loop. */
+export function laneColorAtMainIndex(mainIdx) {
+  if (mainIdx == null || mainIdx < 0) return null;
+  const i = ((mainIdx % 52) + 52) % 52;
+  if (i < 13) return 'red';
+  if (i < 26) return 'green';
+  if (i < 39) return 'yellow';
+  return 'blue';
+}
+
+/** Travel direction on the main loop from this cell to the next. */
+export function arrowDirAtMainIndex(mainIdx) {
+  const a = MAIN_PATH_52[mainIdx];
+  const b = MAIN_PATH_52[(mainIdx + 1) % 52];
+  if (!a || !b) return null;
+  const dr = b.r - a.r;
+  const dc = b.c - a.c;
+  if (Math.abs(dr) >= Math.abs(dc)) return dr < 0 ? 'up' : 'down';
+  return dc < 0 ? 'left' : 'right';
+}
+
 export function posForProgress(color, progress, tokenIndex = 0) {
   if (progress == null || progress < 0) return YARD_SLOTS[color]?.[tokenIndex];
   if (progress >= 57) return tokenGridPos({ color, finished: true, pathIndex: 99 });
