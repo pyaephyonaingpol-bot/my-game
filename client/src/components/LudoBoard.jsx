@@ -313,17 +313,19 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
       <div className="ludo-felt">
         {showDicePop && (
           <div className="ludo-dice-pop" role="dialog" aria-label="Your turn — roll the dice">
-            <p className="ludo-dice-pop-kicker">Your turn</p>
-            <button
-              type="button"
-              className={`ludo-dice-pop-btn ${canRoll ? 'is-live' : ''} ${diceSpin ? 'is-rolling' : ''}`}
-              disabled={!canRoll}
-              onClick={handleRoll}
-            >
-              <DiceFace value={displayRoll} spinning={diceSpin} />
-              <span>{diceSpin ? 'Rolling…' : 'Tap to roll'}</span>
-            </button>
-            <p className="ludo-dice-pop-sub">{turnLeft}s left</p>
+            <div className="ludo-dice-pop-zoom">
+              <p className="ludo-dice-pop-kicker">Your turn</p>
+              <button
+                type="button"
+                className={`ludo-dice-pop-btn ${canRoll ? 'is-live' : ''} ${diceSpin ? 'is-rolling' : ''}`}
+                disabled={!canRoll}
+                onClick={handleRoll}
+              >
+                <DiceFace value={displayRoll} spinning={diceSpin} />
+                <span>{diceSpin ? 'Rolling…' : 'Tap to roll'}</span>
+              </button>
+              <p className="ludo-dice-pop-sub">{turnLeft}s left</p>
+            </div>
           </div>
         )}
 
