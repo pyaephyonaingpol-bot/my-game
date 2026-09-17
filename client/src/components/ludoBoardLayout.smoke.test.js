@@ -5,11 +5,14 @@
 import assert from 'node:assert/strict';
 import {
   MAIN_PATH_52,
+  YARD_SLOTS,
   buildMoveSteps,
   posForProgress,
   startColorAtMainIndex,
   laneColorAtMainIndex,
   arrowDirAtMainIndex,
+  cellStackKey,
+  stackOffset,
 } from './ludoBoardLayout.js';
 
 assert.equal(startColorAtMainIndex(0), 'red');
@@ -53,5 +56,20 @@ assert.equal(arrowDirAtMainIndex(39), 'left');
 const blueHomeSteps = buildMoveSteps('blue', 51, 53, 0);
 assert.deepEqual(blueHomeSteps[0], MAIN_PATH_52[(39 + 51) % 52]);
 assert.ok(blueHomeSteps[blueHomeSteps.length - 1]);
+
+assert.equal(cellStackKey({ r: 8, c: 6 }), cellStackKey({ r: 8, c: 6 }));
+assert.notEqual(cellStackKey({ r: 8, c: 6 }), cellStackKey({ r: 7, c: 6 }));
+const a = stackOffset(0, 2);
+const b = stackOffset(1, 2);
+assert.ok(Math.hypot(a.dr - b.dr, a.dc - b.dc) > 0.3);
+assert.deepEqual(stackOffset(0, 1), { dr: 0, dc: 0 });
+
+for (const slots of Object.values(YARD_SLOTS)) {
+  for (const pos of slots) {
+    assert.ok(pos.r <= 5 || pos.r >= 9, `yard row on path ${pos.r}`);
+    assert.ok(pos.c <= 5 || pos.c >= 9, `yard col on path ${pos.c}`);
+    assert.ok(!MAIN_PATH_52.some((p) => p.r === pos.r && p.c === pos.c));
+  }
+}
 
 console.log('ludoBoardLayout.smoke.test.js: ok');

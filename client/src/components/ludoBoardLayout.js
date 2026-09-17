@@ -53,28 +53,28 @@ export const HOME_PATH = {
 
 export const YARD_SLOTS = {
   red: [
-    { r: 10.5, c: 1.5 },
-    { r: 10.5, c: 3.5 },
-    { r: 12.5, c: 1.5 },
-    { r: 12.5, c: 3.5 },
+    { r: 11, c: 2 },
+    { r: 11, c: 4 },
+    { r: 13, c: 2 },
+    { r: 13, c: 4 },
   ],
   green: [
-    { r: 1.5, c: 1.5 },
-    { r: 1.5, c: 3.5 },
-    { r: 3.5, c: 1.5 },
-    { r: 3.5, c: 3.5 },
+    { r: 2, c: 2 },
+    { r: 2, c: 4 },
+    { r: 4, c: 2 },
+    { r: 4, c: 4 },
   ],
   yellow: [
-    { r: 1.5, c: 10.5 },
-    { r: 1.5, c: 12.5 },
-    { r: 3.5, c: 10.5 },
-    { r: 3.5, c: 12.5 },
+    { r: 2, c: 11 },
+    { r: 2, c: 13 },
+    { r: 4, c: 11 },
+    { r: 4, c: 13 },
   ],
   blue: [
-    { r: 10.5, c: 10.5 },
-    { r: 10.5, c: 12.5 },
-    { r: 12.5, c: 10.5 },
-    { r: 12.5, c: 12.5 },
+    { r: 11, c: 11 },
+    { r: 11, c: 13 },
+    { r: 13, c: 11 },
+    { r: 13, c: 13 },
   ],
 };
 
@@ -132,6 +132,23 @@ export function cellToPercent(pos) {
   return {
     left: `${((pos.c + 0.5) / 15) * 100}%`,
     top: `${((pos.r + 0.5) / 15) * 100}%`,
+  };
+}
+
+/** Group key so tokens on the same square can be fanned apart. */
+export function cellStackKey(pos) {
+  if (!pos) return '';
+  return `${Math.round(pos.r * 2) / 2}:${Math.round(pos.c * 2) / 2}`;
+}
+
+/** Offset tokens that share a cell so each one stays tappable. */
+export function stackOffset(index, count) {
+  if (count <= 1 || index < 0) return { dr: 0, dc: 0 };
+  const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
+  const radius = count === 2 ? 0.2 : 0.24;
+  return {
+    dr: Math.sin(angle) * radius,
+    dc: Math.cos(angle) * radius,
   };
 }
 

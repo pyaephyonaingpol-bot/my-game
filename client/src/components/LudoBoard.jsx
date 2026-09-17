@@ -8,6 +8,8 @@ import {
   SAFE_CELLS,
   tokenGridPos,
   cellToPercent,
+  cellStackKey,
+  stackOffset,
   buildMoveSteps,
   homeColorAt,
   startColorAtMainIndex,
@@ -17,6 +19,7 @@ import './LudoBoard.css';
 
 const GRID = 15;
 const TURN_SECONDS = 30;
+const YARD_COLORS = ['green', 'yellow', 'red', 'blue'];
 
 const DICE_PIPS = {
   1: [4],
@@ -50,19 +53,48 @@ function DiceFace({ value, spinning }) {
   );
 }
 
+function TokenPiece({
+  token,
+  movable,
+  selected,
+  sliding,
+  inYard,
+  style,
+  onClick,
+  onPointerUp,
+}) {
+  return (
+    <button
+      type="button"
+      className={`ludo-token color-${token.color} ${inYard ? 'in-yard' : ''} ${movable ? 'is-movable' : ''} ${
+        selected ? 'is-selected' : ''
+      } ${sliding ? 'is-sliding' : ''}`}
+      style={style}
+      aria-disabled={!movable}
+      onClick={onClick}
+      onPointerUp={onPointerUp}
+      aria-label={`${token.color} token ${token.index + 1}${movable ? ', can move' : ''}`}
+    >
+      <span className="ludo-token-hit" aria-hidden="true" />
+      <span className="ludo-token-core">
+        <span className="ludo-token-num">{token.index + 1}</span>
+      </span>
+    </button>
+  );
+}
+
 /**
- * Premium Ludo table — vibrant board, dice tumble, sliding tokens, turn timer.
+ * Online Ludo table — full board visible, pick any legal token, dice pops on your turn.
  */
 export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const [diceSpin, setDiceSpin] = useState(false);
   const [displayRoll, setDisplayRoll] = useState(null);
   const [turnLeft, setTurnLeft] = useState(TURN_SECONDS);
-  const [animOverrides, setAnimOverrides] = useState({}); // tokenId -> {left, top}
+  const [animOverrides, setAnimOverrides] = useState({});
   const [captureBurst, setCaptureBurst] = useState(null);
-  const [trail, setTrail] = useState(null); // { color, cells: [{r,c}] }
-  const [turnToast, setTurnToast] = useState(false);
+  const [trail, setTrail] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const animRef = useRef(0);
-  const seenTurnRef = useRef(null);
   const ludo = room.ludo || {};
   const isMyTurn = ludo.turnPlayerId === socketId;
   const pendingRoll = ludo.pendingRoll;
@@ -79,8 +111,8 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const turnColor = ludo.colors?.[ludo.turnPlayerId] || myColor || 'red';
   const canRoll =
     isMyTurn && pendingRoll == null && !diceSpin && !(winnerId && ludo.rankings?.includes(socketId));
+  const showDicePop = Boolean((canRoll || (diceSpin && isMyTurn)) && !winnerId);
 
-  // Turn timer resets whenever the active seat changes
   useEffect(() => {
     setTurnLeft(TURN_SECONDS);
     const id = setInterval(() => {
@@ -90,22 +122,19 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   }, [ludo.turnPlayerId, ludo.lastRoll, ludo.pendingRoll]);
 
   useEffect(() => {
-    if (winnerId || !ludo.turnPlayerId) return undefined;
-    if (!isMyTurn) {
-      seenTurnRef.current = null;
-      return undefined;
+    if (legalMoves.length === 1) {
+      setSelectedId(legalMoves[0].tokenId);
+      return;
     }
-    if (seenTurnRef.current === ludo.turnPlayerId) return undefined;
-    seenTurnRef.current = ludo.turnPlayerId;
-    setTurnToast(true);
-    unlockAudio();
-    fx.reveal();
-    const id = window.setTimeout(() => setTurnToast(false), 2400);
-    return () => window.clearTimeout(id);
-  }, [isMyTurn, ludo.turnPlayerId, winnerId]);
+    setSelectedId((prev) => (prev && legalIds.has(prev) ? prev : null));
+  }, [legalMoves, legalIds]);
 
   useEffect(() => {
     const onRolled = (payload = {}) => {
+      if (payload.playerId && payload.playerId !== socketId) {
+        setDisplayRoll(payload.roll);
+        return;
+      }
       setDiceSpin(true);
       unlockAudio();
       fx.tap();
@@ -130,6 +159,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
       const to = payload.to;
       const steps = buildMoveSteps(color, from, to, payload.tokenIndex ?? 0);
       const seq = (animRef.current += 1);
+      setSelectedId(null);
       if (color && steps.length) {
         setTrail({ color, cells: steps });
       }
@@ -168,10 +198,9 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
 
       if (payload.captured) {
         fx.lose();
-        const cell = payload.captured;
         setCaptureBurst({
           id: Date.now(),
-          color: cell.color || 'red',
+          color: payload.captured.color || 'red',
         });
         setTimeout(() => setCaptureBurst(null), 700);
       } else {
@@ -186,7 +215,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
       socket.off('game:ludoRolled', onRolled);
       socket.off('game:ludoMoved', onMoved);
     };
-  }, [ludo.colors]);
+  }, [ludo.colors, socketId]);
 
   useEffect(() => {
     if (ludo.lastRoll != null && !diceSpin) setDisplayRoll(ludo.lastRoll);
@@ -201,31 +230,33 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
         list.push({ ...t, playerId, pos });
       }
     }
-    return list;
+    const groups = new Map();
+    for (const t of list) {
+      const key = cellStackKey(t.pos);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(t.id);
+    }
+    return list.map((t) => {
+      const group = groups.get(cellStackKey(t.pos)) || [t.id];
+      const idx = group.indexOf(t.id);
+      const off = stackOffset(idx, group.length);
+      return { ...t, stackCount: group.length, stackIndex: idx, off };
+    });
   }, [ludo.tokens]);
 
-  const movePreviews = useMemo(() => {
-    if (!legalMoves.length) return [];
-    return legalMoves.map((m) => {
-      const token = tokens.find((t) => t.id === m.tokenId);
-      const color = token?.color || turnColor;
-      const steps = buildMoveSteps(color, m.from, m.to, token?.index ?? 0);
-      return { tokenId: m.tokenId, color, steps };
-    });
-  }, [legalMoves, tokens, turnColor]);
+  const selectedMove = legalMoves.find((m) => m.tokenId === selectedId) || null;
+  const selectedPreview = useMemo(() => {
+    if (!selectedMove) return null;
+    const token = tokens.find((t) => t.id === selectedMove.tokenId);
+    const color = token?.color || turnColor;
+    const steps = buildMoveSteps(color, selectedMove.from, selectedMove.to, token?.index ?? 0);
+    return { tokenId: selectedMove.tokenId, color, steps };
+  }, [selectedMove, tokens, turnColor]);
 
-  const destMarkers = useMemo(
-    () =>
-      movePreviews
-        .map((preview) => {
-          const last = preview.steps[preview.steps.length - 1];
-          const pct = cellToPercent(last);
-          if (!pct) return null;
-          return { tokenId: preview.tokenId, color: preview.color, pct };
-        })
-        .filter(Boolean),
-    [movePreviews],
-  );
+  const destPct = useMemo(() => {
+    const last = selectedPreview?.steps?.[selectedPreview.steps.length - 1];
+    return cellToPercent(last);
+  }, [selectedPreview]);
 
   const handleRoll = () => {
     if (!isMyTurn || pendingRoll != null || diceSpin) return;
@@ -234,13 +265,23 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     onRoll?.();
   };
 
+  const commitMove = (tokenId) => {
+    if (!isMyTurn || pendingRoll == null) return;
+    if (!legalIds.has(tokenId)) return;
+    if (animOverrides[tokenId]) return;
+    unlockAudio();
+    fx.tap();
+    onMove?.(tokenId);
+  };
+
   const handleTokenClick = (token) => {
     if (!isMyTurn || pendingRoll == null) return;
     if (!legalIds.has(token.id)) return;
-    if (animOverrides[token.id]) return;
-    unlockAudio();
-    fx.tap();
-    onMove?.(token.id);
+    if (selectedId === token.id) {
+      commitMove(token.id);
+      return;
+    }
+    setSelectedId(token.id);
   };
 
   const touchHandledRef = useRef(false);
@@ -258,227 +299,234 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   };
 
   const timerPct = (turnLeft / TURN_SECONDS) * 100;
+  const playerByColor = useMemo(() => {
+    const map = {};
+    for (const p of players) {
+      const color = ludo.colors?.[p.id];
+      if (color) map[color] = p;
+    }
+    return map;
+  }, [players, ludo.colors]);
 
   return (
     <div className="ludo-stage-board">
       <div className="ludo-felt">
-        {turnToast && !winnerId && (
-          <div className="ludo-turn-toast" role="status" aria-live="polite">
-            Your turn
+        {showDicePop && (
+          <div className="ludo-dice-pop" role="dialog" aria-label="Your turn — roll the dice">
+            <p className="ludo-dice-pop-kicker">Your turn</p>
+            <button
+              type="button"
+              className={`ludo-dice-pop-btn ${canRoll ? 'is-live' : ''} ${diceSpin ? 'is-rolling' : ''}`}
+              disabled={!canRoll}
+              onClick={handleRoll}
+            >
+              <DiceFace value={displayRoll} spinning={diceSpin} />
+              <span>{diceSpin ? 'Rolling…' : 'Tap to roll'}</span>
+            </button>
+            <p className="ludo-dice-pop-sub">{turnLeft}s left</p>
           </div>
         )}
-        <div className="ludo-table-wrap">
-          <aside className="ludo-sidebar">
-            {players.map((p) => {
-              const color = ludo.colors?.[p.id] || 'red';
-              const active = ludo.turnPlayerId === p.id;
-              const isMe = p.id === socketId;
-              const finished = p.finishedTokens || 0;
-              const initials = (p.name || '?').slice(0, 2).toUpperCase();
+
+        <div className="ludo-board-frame">
+          <div className="ludo-board-glow" aria-hidden="true" />
+          <div className="ludo-board" role="img" aria-label="Ludo board">
+            {Array.from({ length: GRID * GRID }, (_, i) => {
+              const r = Math.floor(i / GRID);
+              const c = i % GRID;
+              const type = cellType(r, c);
+              const mainIdx = MAIN_PATH_52.findIndex((p) => p.r === r && p.c === c);
+              const isSafe = mainIdx >= 0 && SAFE_CELLS.has(mainIdx);
+              const homeColor = homeColorAt(r, c);
+              const laneColor = mainIdx >= 0 && type === 'path' ? laneColorAtMainIndex(mainIdx) : null;
+              const startColor = type === 'path' ? startColorAtMainIndex(mainIdx) : null;
+              const isStart = Boolean(startColor);
               return (
                 <div
-                  key={p.id}
-                  className={`ludo-player-card color-${color} ${active ? 'is-turn' : ''} ${isMe ? 'is-you' : ''}`}
+                  key={`${r}-${c}`}
+                  className={[
+                    'ludo-cell',
+                    type,
+                    isSafe ? 'is-safe' : '',
+                    homeColor ? `home-${homeColor}` : '',
+                    laneColor ? `lane-${laneColor}` : '',
+                    startColor ? `start-${startColor}` : '',
+                    isStart ? 'is-start' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 >
-                  <div
-                    className="ludo-avatar"
-                    style={{
-                      borderColor: COLOR_HEX[color],
-                      background: `linear-gradient(145deg, ${COLOR_SOFT[color]}, ${COLOR_HEX[color]})`,
-                    }}
-                  >
-                    {initials}
-                  </div>
-                  <div className="ludo-player-meta">
-                    <strong>
-                      {p.name}
-                      {isMe ? ' (you)' : ''}
-                    </strong>
-                    <span className="ludo-player-sub">
-                      {color} · {finished}/4 home
-                      {active && <em className="ludo-turn-badge">Turn</em>}
-                    </span>
-                    {active && (
-                      <div className="ludo-mini-timer" aria-hidden="true">
-                        <i style={{ width: `${timerPct}%`, background: COLOR_HEX[color] }} />
-                      </div>
-                    )}
-                  </div>
+                  {isSafe && <span className="ludo-star" aria-hidden="true" />}
                 </div>
               );
             })}
-          </aside>
 
-          <div className="ludo-board-frame">
-            <div className="ludo-board-glow" aria-hidden="true" />
-            <div className="ludo-board-stack">
-              <div className="ludo-board" role="img" aria-label="Ludo board">
-              {Array.from({ length: GRID * GRID }, (_, i) => {
-                const r = Math.floor(i / GRID);
-                const c = i % GRID;
-                const type = cellType(r, c);
-                const mainIdx = MAIN_PATH_52.findIndex((p) => p.r === r && p.c === c);
-                const isSafe = mainIdx >= 0 && SAFE_CELLS.has(mainIdx);
-                const homeColor = homeColorAt(r, c);
-                const laneColor = mainIdx >= 0 && type === 'path' ? laneColorAtMainIndex(mainIdx) : null;
-                const startColor = type === 'path' ? startColorAtMainIndex(mainIdx) : null;
-                const isStart = Boolean(startColor);
-                return (
-                  <div
-                    key={`${r}-${c}`}
-                    className={[
-                      'ludo-cell',
-                      type,
-                      isSafe ? 'is-safe' : '',
-                      homeColor ? `home-${homeColor}` : '',
-                      laneColor ? `lane-${laneColor}` : '',
-                      startColor ? `start-${startColor}` : '',
-                      isStart ? 'is-start' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  >
-                    {isSafe && <span className="ludo-star" aria-hidden="true" />}
-                  </div>
-                );
-              })}
+            <div className="ludo-home-center" aria-hidden="true">
+              <span className="tri red" />
+              <span className="tri green" />
+              <span className="tri yellow" />
+              <span className="tri blue" />
+            </div>
 
-              {/* Center home triangles */}
-              <div className="ludo-home-center" aria-hidden="true">
-                <span className="tri red" />
-                <span className="tri green" />
-                <span className="tri yellow" />
-                <span className="tri blue" />
-              </div>
-
-              {/* Yard pads */}
-              {['green', 'yellow', 'red', 'blue'].map((color) => (
-                <div key={color} className={`ludo-yard-pad yard-${color}`} aria-hidden="true">
+            {YARD_COLORS.map((color) => {
+              const p = playerByColor[color];
+              const active = p && ludo.turnPlayerId === p.id;
+              const isMe = p?.id === socketId;
+              return (
+                <div key={color} className={`ludo-yard-pad yard-${color}`} aria-hidden={!p}>
                   <div className="ludo-yard-inner">
-                    {[0, 1, 2, 3].map((n) => (
-                      <span key={n} className="ludo-yard-dot" />
-                    ))}
+                    {[0, 1, 2, 3].map((n) => {
+                      const tok = tokens.find(
+                        (t) => t.color === color && t.index === n && t.zone === 'yard' && !animOverrides[t.id],
+                      );
+                      return (
+                        <span key={n} className={`ludo-yard-dot ${tok ? 'has-token' : ''}`}>
+                          {tok && (
+                            <TokenPiece
+                              token={tok}
+                              inYard
+                              movable={legalIds.has(tok.id)}
+                              selected={selectedId === tok.id}
+                              style={{
+                                '--token': COLOR_HEX[tok.color],
+                                '--token-soft': COLOR_SOFT[tok.color],
+                              }}
+                              onClick={() => handleTokenMouseClick(tok)}
+                              onPointerUp={(e) => handleTokenPointer(e, tok)}
+                            />
+                          )}
+                        </span>
+                      );
+                    })}
                   </div>
+                  {p && (
+                    <div
+                      className={`ludo-yard-seat ${active ? 'is-turn' : ''} ${isMe ? 'is-you' : ''}`}
+                      style={{ '--seat': COLOR_HEX[color] }}
+                    >
+                      <strong>{isMe ? 'You' : (p.name || '?').slice(0, 10)}</strong>
+                      <span>{p.finishedTokens || 0}/4</span>
+                      {active && (
+                        <i className="ludo-yard-timer" style={{ width: `${timerPct}%`, background: COLOR_HEX[color] }} />
+                      )}
+                    </div>
+                  )}
                 </div>
-              ))}
+              );
+            })}
 
-              {trail?.cells?.map((pos, i) => {
-                const pct = cellToPercent(pos);
-                if (!pct) return null;
-                return (
-                  <span
-                    key={`trail-${i}-${pos.r}-${pos.c}`}
-                    className={`ludo-move-mark is-trail color-${trail.color}`}
-                    style={{
-                      left: pct.left,
-                      top: pct.top,
-                      '--token': COLOR_HEX[trail.color],
-                    }}
-                    aria-hidden="true"
-                  />
-                );
-              })}
+            {(trail?.cells || selectedPreview?.steps || []).map((pos, i, arr) => {
+              if (trail && i === arr.length - 1) return null;
+              if (!trail && (i === 0 || i === arr.length - 1)) return null;
+              const pct = cellToPercent(pos);
+              if (!pct) return null;
+              const color = trail?.color || selectedPreview?.color;
+              return (
+                <span
+                  key={`trail-${i}-${pos.r}-${pos.c}`}
+                  className={`ludo-move-mark is-trail color-${color}`}
+                  style={{
+                    left: pct.left,
+                    top: pct.top,
+                    '--token': COLOR_HEX[color],
+                  }}
+                  aria-hidden="true"
+                />
+              );
+            })}
 
-              {!trail &&
-                destMarkers.map((d) => (
-                  <button
-                    key={`dest-${d.tokenId}`}
-                    type="button"
-                    className={`ludo-move-mark is-dest color-${d.color}`}
-                    style={{
-                      left: d.pct.left,
-                      top: d.pct.top,
-                      '--token': COLOR_HEX[d.color],
-                    }}
-                    onClick={() => {
-                      const tok = tokens.find((t) => t.id === d.tokenId);
-                      if (tok) handleTokenClick(tok);
-                    }}
-                    aria-label={`Move ${d.color} token here`}
-                  />
-                ))}
+            {destPct && selectedMove && !trail && (
+              <button
+                type="button"
+                className={`ludo-move-mark is-dest color-${selectedPreview.color}`}
+                style={{
+                  left: destPct.left,
+                  top: destPct.top,
+                  '--token': COLOR_HEX[selectedPreview.color],
+                }}
+                onClick={() => commitMove(selectedMove.tokenId)}
+                aria-label={`Move token ${selectedMove.tokenId} here`}
+              />
+            )}
 
-              {tokens.map((t) => {
-                if (!t.pos && !animOverrides[t.id]) return null;
-                const movable = legalIds.has(t.id);
-                const override = animOverrides[t.id];
-                const pct = override || cellToPercent(t.pos);
-                if (!pct) return null;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`ludo-token color-${t.color} ${movable ? 'is-movable' : ''} ${
-                      override ? 'is-sliding' : ''
-                    }`}
-                    style={{
-                      left: pct.left,
-                      top: pct.top,
-                      '--token': COLOR_HEX[t.color],
-                      '--token-soft': COLOR_SOFT[t.color],
-                    }}
-                    disabled={!movable}
-                    onClick={() => handleTokenMouseClick(t)}
-                    onPointerUp={(e) => handleTokenPointer(e, t)}
-                    aria-label={`${t.color} token ${t.index + 1}`}
-                  >
-                    <span className="ludo-token-hit" aria-hidden="true" />
-                    <span className="ludo-token-core" />
-                  </button>
-                );
-              })}
+            {tokens.map((t) => {
+              const inYard = t.zone === 'yard' && !animOverrides[t.id];
+              if (inYard) return null;
+              if (!t.pos && !animOverrides[t.id]) return null;
+              const movable = legalIds.has(t.id);
+              const override = animOverrides[t.id];
+              const base =
+                override ||
+                cellToPercent({
+                  r: t.pos.r + (override ? 0 : t.off.dr),
+                  c: t.pos.c + (override ? 0 : t.off.dc),
+                });
+              if (!base) return null;
+              const selected = selectedId === t.id;
+              return (
+                <TokenPiece
+                  key={t.id}
+                  token={t}
+                  movable={movable}
+                  selected={selected}
+                  sliding={Boolean(override)}
+                  style={{
+                    left: base.left,
+                    top: base.top,
+                    '--token': COLOR_HEX[t.color],
+                    '--token-soft': COLOR_SOFT[t.color],
+                    zIndex: override ? 14 : selected ? 16 : movable ? 12 : 8,
+                  }}
+                  onClick={() => handleTokenMouseClick(t)}
+                  onPointerUp={(e) => handleTokenPointer(e, t)}
+                />
+              );
+            })}
 
-              {captureBurst && (
-                <div className={`ludo-capture-burst color-${captureBurst.color}`} key={captureBurst.id} />
-              )}
-            </div>
-            </div>
+            {captureBurst && (
+              <div className={`ludo-capture-burst color-${captureBurst.color}`} key={captureBurst.id} />
+            )}
           </div>
         </div>
 
-        <div className="ludo-bottom-dock">
-          <button
-            type="button"
-            className={`ludo-dock-dice ${canRoll ? 'is-live' : ''} ${diceSpin ? 'is-rolling' : ''} ${isMyTurn ? 'is-mine' : ''}`}
-            disabled={!canRoll}
-            onClick={handleRoll}
-            aria-label={canRoll ? 'Roll dice' : 'Dice'}
-          >
-            <DiceFace value={displayRoll} spinning={diceSpin} />
-            <span className="ludo-dock-dice-label">
-              {pendingRoll != null && isMyTurn
-                ? pendingRoll
-                : canRoll
-                  ? 'Roll'
-                  : displayRoll || '—'}
-            </span>
-          </button>
-          <div className="ludo-dock-meta">
-            <strong className={isMyTurn ? 'is-mine' : ''}>
+        <div className="ludo-move-bar" hidden={Boolean(showDicePop)}>
+          {pendingRoll != null && isMyTurn ? (
+            <>
+              <DiceFace value={pendingRoll} />
+              <div className="ludo-move-copy">
+                <strong>
+                  {selectedId
+                    ? `Token ${(tokens.find((t) => t.id === selectedId)?.index ?? 0) + 1} selected`
+                    : 'Pick a token'}
+                </strong>
+                <p>Tap a number to move, or a glowing piece to preview</p>
+              </div>
+              <div className="ludo-token-picker">
+                {legalMoves.map((m) => {
+                  const tok = tokens.find((t) => t.id === m.tokenId);
+                  const n = (tok?.index ?? 0) + 1;
+                  const color = tok?.color || turnColor;
+                  return (
+                    <button
+                      key={m.tokenId}
+                      type="button"
+                      className={`ludo-pick ${selectedId === m.tokenId ? 'is-selected' : ''}`}
+                      style={{ '--token': COLOR_HEX[color], '--token-soft': COLOR_SOFT[color] }}
+                      onClick={() => commitMove(m.tokenId)}
+                    >
+                      {n}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p className="ludo-wait-line">
               {winnerId
                 ? `Winner · ${players.find((p) => p.id === winnerId)?.name || 'Player'}`
-                : isMyTurn
-                  ? 'Your turn'
-                  : `${turnPlayer?.name || 'Player'}'s turn`}
-            </strong>
-            <p className="ludo-hint">
-              {pendingRoll != null && isMyTurn
-                ? `Tap a glowing token · move ${pendingRoll}`
-                : canRoll
-                  ? 'Tap the dice below to roll'
-                  : `${turnLeft}s left`}
+                : `${turnPlayer?.name || 'Player'}'s turn`}
+              {myColor ? ` · You are ${myColor}` : ''}
             </p>
-            {myColor && <p className="ludo-hint you-are">You are {myColor}</p>}
-            {ludo.rankings?.length > 0 && (
-              <ol className="ludo-rankings">
-                {ludo.rankings.map((id, i) => (
-                  <li key={id}>
-                    #{i + 1} {players.find((p) => p.id === id)?.name || 'Player'}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
+          )}
         </div>
       </div>
     </div>
