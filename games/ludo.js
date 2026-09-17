@@ -248,11 +248,7 @@ class LudoEngine extends GameEngine {
       };
     }
 
-    // Auto-move if only one legal option
-    if (moves.length === 1) {
-      return this.applyMove(room, socket.id, moves[0], roll);
-    }
-
+    // Keep the roll pending so the client can show the number, then move.
     return {
       broadcast: {
         event: 'game:ludoRolled',

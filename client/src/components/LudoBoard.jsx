@@ -83,18 +83,30 @@ function TokenPiece({
   );
 }
 
+const ROLL_TICK_MS = 110;
+const ROLL_MIN_MS = 1000;
+const ROLL_HOLD_MS = 1400;
+
 /**
  * Online Ludo table — full board visible, pick any legal token, dice pops on your turn.
  */
 export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const [diceSpin, setDiceSpin] = useState(false);
+  const [rollPhase, setRollPhase] = useState('idle');
   const [displayRoll, setDisplayRoll] = useState(null);
+  const [resultNote, setResultNote] = useState('');
   const [turnLeft, setTurnLeft] = useState(TURN_SECONDS);
   const [animOverrides, setAnimOverrides] = useState({});
   const [captureBurst, setCaptureBurst] = useState(null);
   const [trail, setTrail] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const animRef = useRef(0);
+  const rollTimerRef = useRef(null);
+  const rollHoldRef = useRef(null);
+  const pendingResultRef = useRef(null);
+  const rollStartedRef = useRef(0);
+  const lastRollAtStartRef = useRef(null);
+  const lastRollRef = useRef(null);
   const ludo = room.ludo || {};
   const isMyTurn = ludo.turnPlayerId === socketId;
   const pendingRoll = ludo.pendingRoll;
@@ -109,9 +121,69 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   }, [room.players, socketId]);
   const turnPlayer = players.find((p) => p.id === ludo.turnPlayerId);
   const turnColor = ludo.colors?.[ludo.turnPlayerId] || myColor || 'red';
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
   const canRoll =
-    isMyTurn && pendingRoll == null && !diceSpin && !(winnerId && ludo.rankings?.includes(socketId));
-  const showDicePop = Boolean((canRoll || (diceSpin && isMyTurn)) && !winnerId);
+    isMyTurn &&
+    pendingRoll == null &&
+    rollPhase === 'idle' &&
+    !diceSpin &&
+    !(winnerId && ludo.rankings?.includes(socketId));
+  const showDicePop = Boolean(
+    !winnerId && (canRoll || rollPhase === 'rolling' || rollPhase === 'result'),
+  );
+
+  lastRollRef.current = ludo.lastRoll;
+
+  const landFromResult = (result) => {
+    if (!result || rollHoldRef.current) return;
+    if (rollTimerRef.current) {
+      clearInterval(rollTimerRef.current);
+      rollTimerRef.current = null;
+    }
+    const latest = pendingResultRef.current || result;
+    const moves = latest.legalMoves || [];
+    const roll = Number(latest.roll) || 1;
+    const passed = moves.length === 0 && roll !== 6;
+    setDisplayRoll(roll);
+    setDiceSpin(false);
+    setRollPhase('result');
+    setResultNote(passed ? 'No move' : moves.length === 1 ? 'Moving…' : moves.length ? 'Pick a token' : 'Roll again');
+    fx.reveal();
+    rollHoldRef.current = setTimeout(() => {
+      rollHoldRef.current = null;
+      setRollPhase('idle');
+      if (moves.length === 1) {
+        onMoveRef.current?.(moves[0].tokenId);
+      }
+    }, ROLL_HOLD_MS);
+  };
+  const landFromResultRef = useRef(landFromResult);
+  landFromResultRef.current = landFromResult;
+
+  const startTumble = () => {
+    if (rollTimerRef.current) return;
+    pendingResultRef.current = null;
+    lastRollAtStartRef.current = lastRollRef.current;
+    rollStartedRef.current = Date.now();
+    setRollPhase('rolling');
+    setDiceSpin(true);
+    if (rollHoldRef.current) {
+      clearTimeout(rollHoldRef.current);
+      rollHoldRef.current = null;
+    }
+    rollTimerRef.current = setInterval(() => {
+      const result = pendingResultRef.current;
+      if (result && Date.now() - rollStartedRef.current >= ROLL_MIN_MS) {
+        landFromResultRef.current(result);
+        return;
+      }
+      setDisplayRoll((prev) => {
+        const n = Number(prev) || 0;
+        return n >= 6 ? 1 : n + 1;
+      });
+    }, ROLL_TICK_MS);
+  };
 
   useEffect(() => {
     setTurnLeft(TURN_SECONDS);
@@ -135,20 +207,11 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
         setDisplayRoll(payload.roll);
         return;
       }
-      setDiceSpin(true);
-      unlockAudio();
-      fx.tap();
-      let n = 0;
-      const iv = setInterval(() => {
-        setDisplayRoll(1 + Math.floor(Math.random() * 6));
-        n += 1;
-        if (n > 10) {
-          clearInterval(iv);
-          setDisplayRoll(payload.roll);
-          setDiceSpin(false);
-          fx.reveal();
-        }
-      }, 55);
+      pendingResultRef.current = payload;
+      if (!rollTimerRef.current && !rollHoldRef.current) {
+        startTumble();
+        pendingResultRef.current = payload;
+      }
     };
 
     const onMoved = (payload = {}) => {
@@ -218,8 +281,39 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   }, [ludo.colors, socketId]);
 
   useEffect(() => {
-    if (ludo.lastRoll != null && !diceSpin) setDisplayRoll(ludo.lastRoll);
-  }, [ludo.lastRoll, diceSpin]);
+    return () => {
+      if (rollTimerRef.current) clearInterval(rollTimerRef.current);
+      if (rollHoldRef.current) clearTimeout(rollHoldRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (ludo.lastRoll != null && rollPhase === 'idle' && !diceSpin) {
+      setDisplayRoll(ludo.lastRoll);
+    }
+  }, [ludo.lastRoll, diceSpin, rollPhase]);
+
+  useEffect(() => {
+    if (rollPhase !== 'rolling') return;
+    if (pendingResultRef.current) return;
+    if (pendingRoll != null) {
+      pendingResultRef.current = { roll: pendingRoll, legalMoves, passed: false };
+    } else if (ludo.lastRoll != null && ludo.lastRoll !== lastRollAtStartRef.current) {
+      const prev = pendingResultRef.current;
+      if (!prev || prev.passed) {
+        pendingResultRef.current = {
+          roll: ludo.lastRoll,
+          legalMoves,
+          passed: legalMoves.length === 0,
+        };
+      }
+    }
+    const result = pendingResultRef.current;
+    if (!result) return;
+    const wait = Math.max(0, ROLL_MIN_MS - (Date.now() - rollStartedRef.current));
+    const id = setTimeout(() => landFromResultRef.current(pendingResultRef.current), wait);
+    return () => clearTimeout(id);
+  }, [rollPhase, pendingRoll, ludo.lastRoll, legalMoves]);
 
   const tokens = useMemo(() => {
     const list = [];
@@ -259,11 +353,19 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   }, [selectedPreview]);
 
   const handleRoll = () => {
-    if (!isMyTurn || pendingRoll != null || diceSpin) return;
+    if (!canRoll) return;
     unlockAudio();
-    setDiceSpin(true);
+    fx.tap();
+    startTumble();
     onRoll?.();
   };
+
+  const rollLabel =
+    rollPhase === 'rolling'
+      ? 'Rolling…'
+      : rollPhase === 'result'
+        ? `You rolled ${displayRoll}${resultNote ? ` · ${resultNote}` : ''}`
+        : 'Tap to roll';
 
   const commitMove = (tokenId) => {
     if (!isMyTurn || pendingRoll == null) return;
@@ -314,17 +416,25 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
         {showDicePop && (
           <div className="ludo-dice-pop" role="dialog" aria-label="Your turn — roll the dice">
             <div className="ludo-dice-pop-zoom">
-              <p className="ludo-dice-pop-kicker">Your turn</p>
+              <p className="ludo-dice-pop-kicker">
+                {rollPhase === 'rolling' ? 'Rolling' : rollPhase === 'result' ? `Rolled ${displayRoll}` : 'Your turn'}
+              </p>
               <button
                 type="button"
-                className={`ludo-dice-pop-btn ${canRoll ? 'is-live' : ''} ${diceSpin ? 'is-rolling' : ''}`}
+                className={`ludo-dice-pop-btn ${canRoll ? 'is-live' : ''} ${
+                  rollPhase === 'rolling' ? 'is-rolling' : ''
+                } ${rollPhase === 'result' ? 'is-result' : ''}`}
                 disabled={!canRoll}
                 onClick={handleRoll}
               >
-                <DiceFace value={displayRoll || 6} spinning={diceSpin} />
-                <span>{diceSpin ? 'Rolling…' : 'Tap to roll'}</span>
+                <DiceFace value={displayRoll || 6} spinning={rollPhase === 'rolling'} />
+                <span>{rollLabel}</span>
               </button>
-              <p className="ludo-dice-pop-sub">{turnLeft}s left</p>
+              <p className="ludo-dice-pop-sub">
+                {rollPhase === 'result'
+                  ? resultNote || 'Remember this number — then move a token'
+                  : `${turnLeft}s left`}
+              </p>
             </div>
           </div>
         )}
@@ -500,7 +610,9 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                     ? `Token ${(tokens.find((t) => t.id === selectedId)?.index ?? 0) + 1} selected`
                     : 'Pick a token'}
                 </strong>
-                <p>Tap a number to move, or a glowing piece to preview</p>
+                <p>
+                  Rolled {pendingRoll}. Tap a numbered token to send it there.
+                </p>
               </div>
               <div className="ludo-token-picker">
                 {legalMoves.map((m) => {
