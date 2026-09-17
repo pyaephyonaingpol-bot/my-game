@@ -82,7 +82,7 @@ export function GameTable({
     [],
   );
 
-  // First card is face-up by default in Shan Koe Mee.
+  // Both dealt cards start facedown; peek commits only from the squeeze stack.
   useEffect(() => {
     if (!peekEnabled || mySeatIndex == null || !myHandCards.length) return;
     setPeekedCards((prev) => {

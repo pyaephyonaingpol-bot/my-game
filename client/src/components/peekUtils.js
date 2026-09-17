@@ -1,6 +1,6 @@
-/** First dealt card is face-up by default; later cards need line-by-line squeeze. */
-export function isAutoRevealed(cardIndex, _handLength) {
-  return cardIndex === 0;
+/** No card is auto-revealed — both dealt cards start face-down in a stuck stack. */
+export function isAutoRevealed(_cardIndex, _handLength) {
+  return false;
 }
 
 export function peekKey(seatIndex, cardIndex, card) {
@@ -13,8 +13,8 @@ export function cardNeedsPeek(seatIndex, cardIndex, card, handLength, peekedMap)
 }
 
 /**
- * Interactive cards (2nd, 3rd) must be squeezed before decisions unlock.
- * Card 0 is always treated as already revealed.
+ * Every dealt card (1st, then 2nd, then 3rd after Hit) must be uncovered in order.
+ * Hit / Finish unlock only after the current stack is fully peeked.
  */
 export function handNeedsPeek(seatIndex, cards, peekedMap) {
   const hand = Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : [];
@@ -33,4 +33,15 @@ export function isHandFullyPeeked(seatIndex, cards, peekedMap) {
 
 export function isTopLeftUnlocked(seatIndex, cards, peekedMap) {
   return isHandFullyPeeked(seatIndex, cards, peekedMap);
+}
+
+export const SKM_FINISH_SECONDS = 20;
+
+/** Finish countdown starts only after the current cards are peeked (never on 8/9 auto-win). */
+export function shouldStartFinishTimer({ fullyPeeked, cardCount, decision }) {
+  if (!fullyPeeked) return false;
+  if (decision === 'stay' || decision === 'forfeit') return false;
+  if (cardCount >= 3) return true;
+  if (cardCount === 2 && decision !== 'hit') return true;
+  return false;
 }
