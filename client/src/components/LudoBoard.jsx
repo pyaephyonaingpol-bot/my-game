@@ -85,7 +85,7 @@ function TokenPiece({
 
 const ROLL_TICK_MS = 110;
 const ROLL_MIN_MS = 1000;
-const ROLL_HOLD_MS = 900;
+const ROLL_HOLD_MS = 1400;
 
 /**
  * Online Ludo table — full board visible, pick any legal token, dice pops on your turn.
@@ -105,6 +105,8 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const rollHoldRef = useRef(null);
   const pendingResultRef = useRef(null);
   const rollStartedRef = useRef(0);
+  const lastRollAtStartRef = useRef(null);
+  const lastRollRef = useRef(null);
   const ludo = room.ludo || {};
   const isMyTurn = ludo.turnPlayerId === socketId;
   const pendingRoll = ludo.pendingRoll;
@@ -128,12 +130,41 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     !diceSpin &&
     !(winnerId && ludo.rankings?.includes(socketId));
   const showDicePop = Boolean(
-    !winnerId && isMyTurn && (canRoll || rollPhase === 'rolling' || rollPhase === 'result'),
+    !winnerId && (canRoll || rollPhase === 'rolling' || rollPhase === 'result'),
   );
+
+  lastRollRef.current = ludo.lastRoll;
+
+  const landFromResult = (result) => {
+    if (!result || rollHoldRef.current) return;
+    if (rollTimerRef.current) {
+      clearInterval(rollTimerRef.current);
+      rollTimerRef.current = null;
+    }
+    const latest = pendingResultRef.current || result;
+    const moves = latest.legalMoves || [];
+    const roll = Number(latest.roll) || 1;
+    const passed = moves.length === 0 && roll !== 6;
+    setDisplayRoll(roll);
+    setDiceSpin(false);
+    setRollPhase('result');
+    setResultNote(passed ? 'No move' : moves.length === 1 ? 'Moving…' : moves.length ? 'Pick a token' : 'Roll again');
+    fx.reveal();
+    rollHoldRef.current = setTimeout(() => {
+      rollHoldRef.current = null;
+      setRollPhase('idle');
+      if (moves.length === 1) {
+        onMoveRef.current?.(moves[0].tokenId);
+      }
+    }, ROLL_HOLD_MS);
+  };
+  const landFromResultRef = useRef(landFromResult);
+  landFromResultRef.current = landFromResult;
 
   const startTumble = () => {
     if (rollTimerRef.current) return;
     pendingResultRef.current = null;
+    lastRollAtStartRef.current = lastRollRef.current;
     rollStartedRef.current = Date.now();
     setRollPhase('rolling');
     setDiceSpin(true);
@@ -144,22 +175,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     rollTimerRef.current = setInterval(() => {
       const result = pendingResultRef.current;
       if (result && Date.now() - rollStartedRef.current >= ROLL_MIN_MS) {
-        clearInterval(rollTimerRef.current);
-        rollTimerRef.current = null;
-        const roll = Number(result.roll) || 1;
-        setDisplayRoll(roll);
-        setDiceSpin(false);
-        setRollPhase('result');
-        setResultNote(result.passed ? 'No move' : '');
-        fx.reveal();
-        const moves = result.legalMoves || [];
-        rollHoldRef.current = setTimeout(() => {
-          rollHoldRef.current = null;
-          setRollPhase('idle');
-          if (moves.length === 1) {
-            onMoveRef.current?.(moves[0].tokenId);
-          }
-        }, ROLL_HOLD_MS);
+        landFromResultRef.current(result);
         return;
       }
       setDisplayRoll((prev) => {
@@ -261,16 +277,43 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     return () => {
       socket.off('game:ludoRolled', onRolled);
       socket.off('game:ludoMoved', onMoved);
+    };
+  }, [ludo.colors, socketId]);
+
+  useEffect(() => {
+    return () => {
       if (rollTimerRef.current) clearInterval(rollTimerRef.current);
       if (rollHoldRef.current) clearTimeout(rollHoldRef.current);
     };
-  }, [ludo.colors, socketId]);
+  }, []);
 
   useEffect(() => {
     if (ludo.lastRoll != null && rollPhase === 'idle' && !diceSpin) {
       setDisplayRoll(ludo.lastRoll);
     }
   }, [ludo.lastRoll, diceSpin, rollPhase]);
+
+  useEffect(() => {
+    if (rollPhase !== 'rolling') return;
+    if (pendingResultRef.current) return;
+    if (pendingRoll != null) {
+      pendingResultRef.current = { roll: pendingRoll, legalMoves, passed: false };
+    } else if (ludo.lastRoll != null && ludo.lastRoll !== lastRollAtStartRef.current) {
+      const prev = pendingResultRef.current;
+      if (!prev || prev.passed) {
+        pendingResultRef.current = {
+          roll: ludo.lastRoll,
+          legalMoves,
+          passed: legalMoves.length === 0,
+        };
+      }
+    }
+    const result = pendingResultRef.current;
+    if (!result) return;
+    const wait = Math.max(0, ROLL_MIN_MS - (Date.now() - rollStartedRef.current));
+    const id = setTimeout(() => landFromResultRef.current(pendingResultRef.current), wait);
+    return () => clearTimeout(id);
+  }, [rollPhase, pendingRoll, ludo.lastRoll, legalMoves]);
 
   const tokens = useMemo(() => {
     const list = [];
