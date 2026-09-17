@@ -423,22 +423,22 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
 
               {!trail &&
                 destMarkers.map((d) => (
-                <button
-                  key={`dest-${d.tokenId}`}
-                  type="button"
-                  className={`ludo-move-mark is-dest color-${d.color}`}
-                  style={{
-                    left: d.pct.left,
-                    top: d.pct.top,
-                    '--token': COLOR_HEX[d.color],
-                  }}
-                  onClick={() => {
-                    const tok = tokens.find((t) => t.id === d.tokenId);
-                    if (tok) handleTokenClick(tok);
-                  }}
-                  aria-label={`Move ${d.color} token here`}
-                />
-              ))}
+                  <button
+                    key={`dest-${d.tokenId}`}
+                    type="button"
+                    className={`ludo-move-mark is-dest color-${d.color}`}
+                    style={{
+                      left: d.pct.left,
+                      top: d.pct.top,
+                      '--token': COLOR_HEX[d.color],
+                    }}
+                    onClick={() => {
+                      const tok = tokens.find((t) => t.id === d.tokenId);
+                      if (tok) handleTokenClick(tok);
+                    }}
+                    aria-label={`Move ${d.color} token here`}
+                  />
+                ))}
 
               {tokens.map((t) => {
                 if (!t.pos && !animOverrides[t.id]) return null;
