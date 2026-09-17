@@ -37,11 +37,12 @@ export function isTopLeftUnlocked(seatIndex, cards, peekedMap) {
 
 export const SKM_FINISH_SECONDS = 20;
 
-/** Finish countdown starts only after the current cards are peeked (never on 8/9 auto-win). */
+/**
+ * 20s countdown only after the 3rd card is peeked (dismiss the modal).
+ * Two-card natural 8/9 is auto-win only if the player presses Finish — never on a timer.
+ */
 export function shouldStartFinishTimer({ fullyPeeked, cardCount, decision }) {
   if (!fullyPeeked) return false;
   if (decision === 'stay' || decision === 'forfeit') return false;
-  if (cardCount >= 3) return true;
-  if (cardCount === 2 && decision !== 'hit') return true;
-  return false;
+  return cardCount >= 3;
 }

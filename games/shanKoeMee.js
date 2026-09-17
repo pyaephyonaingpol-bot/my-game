@@ -25,7 +25,7 @@ const MAX_CARDS = 3;
 /**
  * Shan Koe Mee state machine (Bank / Dealer rules):
  *   waiting  → Bank deals exactly 2 cards
- *   drawing  → Hit/Stay/Clear (manual only — 8/9 never auto-stays)
+ *   drawing  → Hit / Finish / Clear (manual). 2-card 8/9 is AutoShan only if they Finish.
  *   ready    → players bet vs Bank; Bank settles showdown
  *   waiting  → after player-vs-bank payouts; Bank rotates every 5 rounds
  *              (၅ ခါ ၁ bank ပြောင်း) clockwise by seat — room/balances kept
@@ -123,7 +123,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       }
 
       const revealed = room.game.revealed;
-      // 8/9 is scoring-only — never publish natural labels or auto-stand before reveal.
+      // Natural 8/9 is scored at reveal; until then don't advertise it on other seats.
       const evaluation = revealed ? evaluateShanKoeMeeHand(cards) : null;
       const autoShan = revealed ? isAutoShan(cards) : false;
 
@@ -165,7 +165,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       initialCards: INITIAL_CARDS,
       maxCards: MAX_CARDS,
       naturalCount: 0,
-      // Never flag a "natural round" that implies auto-stand / no third card.
+      // Drawing is never skipped for 8/9 — Finish claims AutoShan; Hit declines it.
       naturalRound: false,
       suitPowerOrder: '♠ > ♥ > ♦ > ♣',
     };
@@ -190,7 +190,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
 
     const evaluation = evaluateShanKoeMeeHand(cards);
     const decision = room.game.decisions.get(playerId) || null;
-    // 8/9 is informational only — player always keeps manual Hit / Stay / Clear control.
+    // 8/9 is AutoShan only after Finish/Stay — Hit remains available to decline.
     const canAct = phase === 'drawing' && decision === 'pending';
 
     return {
@@ -223,7 +223,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
         throw new Error('Failed to deal 2 cards.');
       }
       hands.set(playerId, cards);
-      // Never auto-lock 8/9 — every player starts pending and decides manually.
+      // Never auto-lock 8/9 — Finish claims the auto-win; Hit draws a 3rd instead.
       decisions.set(playerId, 'pending');
     }
 
@@ -299,8 +299,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       }
     }
 
-    // Informational only — 8/9 never auto-skips the drawing phase.
-    // Every player must manually Hit, Stay, or Clear.
+    // 8/9 does not skip drawing. Players Finish to take AutoShan, or Hit to decline.
     const naturalPlayers = seatedPlayers(room)
       .filter(({ playerId }) => isAutoShan(room.game.hands.get(playerId)))
       .map(({ playerId, seatIndex }) => {
@@ -359,7 +358,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
     if (cards.length !== INITIAL_CARDS) {
       return { error: 'You can only draw a 3rd card from a 2-card hand.' };
     }
-    // 8/9 no longer blocks Hit — player has full manual control.
+    // Natural 8/9 does not block Hit — drawing a 3rd card declines AutoShan.
     if (!room.game.deck.length) {
       return { error: 'Deck is empty.' };
     }
@@ -421,7 +420,7 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       return { error: 'No hand to stay with.' };
     }
 
-    // Always record a manual Stay — never auto-convert 8/9 to autoshan.
+    // Finish/Stay with 2-card 8/9 scores AutoShan at showdown; do not auto-convert here.
     room.game.decisions.set(playerId, 'stay');
     const becameReady = this.maybeAdvanceToReady(room);
     const evaluation = evaluateShanKoeMeeHand(cards);

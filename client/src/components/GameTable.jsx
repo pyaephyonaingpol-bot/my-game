@@ -835,6 +835,7 @@ export function GameTable({
         onStay={onStay}
         handPoints={myCardsPeeked ? room.myHand?.points : undefined}
         handLabel={myCardsPeeked ? room.myHand?.label : undefined}
+        isNatural={Boolean(myCardsPeeked && room.myHand?.natural)}
         myDecision={room.myDecision}
         canForfeit={Boolean(room.canForfeit || canStay)}
         onForfeit={onForfeit}
