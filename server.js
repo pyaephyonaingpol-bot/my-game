@@ -22,6 +22,8 @@ const MAX_PLAYERS_CAP = 10;
 app.use(cors());
 app.use(express.json());
 
+require('./wallet/http').mount(app);
+
 app.get('/', (req, res) => {
   res.json({ status: 'ok', message: 'Multiplayer game platform server is running' });
 });

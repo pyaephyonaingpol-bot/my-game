@@ -137,6 +137,47 @@
   color: #fca5a5;
 }
 
+.wallet-deposit {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid rgba(134, 239, 172, 0.16);
+}
+
+.wallet-deposit-label {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #86efac;
+  font-weight: 700;
+}
+
+.wallet-deposit-address {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0b1224;
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  word-break: break-all;
+}
+
+.wallet-deposit-copy {
+  flex-shrink: 0;
+}
+
+.wallet-deposit-bal {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+  color: #bbf7d0;
+}
+
 @media (max-width: 720px) {
   .auth-panel {
     align-items: stretch;

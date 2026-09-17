@@ -1,4 +1,5 @@
 import { useAuth } from '../auth/AuthContext';
+import { WalletDeposit } from './WalletDeposit';
 import './AuthPanel.css';
 
 /**
@@ -52,6 +53,7 @@ export function AuthPanel() {
         <button type="button" className="ghost auth-signout" onClick={() => signOut()} disabled={busy}>
           Sign out
         </button>
+        <WalletDeposit />
       </section>
     );
   }
