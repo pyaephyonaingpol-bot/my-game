@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { socket } from '../socket';
+import { fx, unlockAudio } from '../fx';
 import { CardBack, CardFace } from './Card';
 import { SqueezeModal } from './SqueezeModal';
 import { isAutoRevealed, isHandFullyPeeked, peekKey } from './peekUtils';
@@ -7,6 +8,7 @@ import './GameTable.css';
 
 const TABLE_SEAT_COUNT = 5;
 const DEAL_FLY_MS = 360;
+const CHIP_FLY_MS = 520;
 
 /* Even 5-seat oval (angular step ~72° around the felt). */
 const VISUAL_SEAT_STYLES = [
@@ -44,6 +46,7 @@ export function GameTable({
   onForfeit,
 }) {
   const [flyingCards, setFlyingCards] = useState([]);
+  const [flyingChips, setFlyingChips] = useState([]);
   const [seatCards, setSeatCards] = useState({});
   const [deckOffset, setDeckOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -51,9 +54,11 @@ export function GameTable({
   const [squeezeOpen, setSqueezeOpen] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
   const dealTimers = useRef([]);
+  const chipTimers = useRef([]);
   const tableRef = useRef(null);
   const dealSeq = useRef(0);
   const autoSqueezeFor = useRef('');
+  const chipSeq = useRef(0);
 
   const roundPhase = room.roundPhase || 'waiting';
   const allowsHit = Boolean(room.rules?.allowsHit || room.allowsHit);
@@ -104,6 +109,34 @@ export function GameTable({
     dealTimers.current = [];
   }, []);
 
+  const clearChipTimers = useCallback(() => {
+    chipTimers.current.forEach((id) => clearTimeout(id));
+    chipTimers.current = [];
+  }, []);
+
+  const spawnChipFlight = useCallback(
+    (amount, fromSeatIndex) => {
+      unlockAudio();
+      fx.bet();
+      const id = `chip-${(chipSeq.current += 1)}-${amount}`;
+      const style = seatStyleFor(fromSeatIndex ?? mySeatIndex, mySeatIndex);
+      setFlyingChips((prev) => [
+        ...prev,
+        {
+          id,
+          amount,
+          left: style.left,
+          top: style.top,
+        },
+      ]);
+      const timer = setTimeout(() => {
+        setFlyingChips((prev) => prev.filter((c) => c.id !== id));
+      }, CHIP_FLY_MS);
+      chipTimers.current.push(timer);
+    },
+    [mySeatIndex],
+  );
+
   const playDeliveriesClean = useCallback(
     (deliveries, { append = false } = {}) => {
       if (!deliveries?.length) return;
@@ -119,6 +152,7 @@ export function GameTable({
       deliveries.forEach((delivery) => {
         const flyId = `${seq}-${delivery.playerId}-${delivery.cardIndex}`;
         const startTimer = setTimeout(() => {
+          fx.deal();
           setFlyingCards((prev) => [
             ...prev,
             {
@@ -156,12 +190,24 @@ export function GameTable({
   useEffect(() => {
     const onCardsDealt = (payload) =>
       playDeliveriesClean(payload.deliveries, { append: Boolean(payload.append) });
+    const onBetPlaced = (payload = {}) => {
+      // Local player already spawned an optimistic chip on button press.
+      if (payload.playerId === socketId) return;
+      const seat =
+        payload.seatIndex ??
+        room.players?.find((p) => p.id === payload.playerId)?.seatIndex ??
+        mySeatIndex;
+      spawnChipFlight(payload.amount || 10, seat);
+    };
     socket.on('game:cardsDealt', onCardsDealt);
+    socket.on('game:betPlaced', onBetPlaced);
     return () => {
       socket.off('game:cardsDealt', onCardsDealt);
+      socket.off('game:betPlaced', onBetPlaced);
       clearDealTimers();
+      clearChipTimers();
     };
-  }, [playDeliveriesClean, clearDealTimers]);
+  }, [playDeliveriesClean, clearDealTimers, clearChipTimers, spawnChipFlight, mySeatIndex, room.players]);
 
   useEffect(() => {
     if (roundPhase === 'waiting') {
@@ -387,6 +433,27 @@ export function GameTable({
             </div>
           );
         })}
+
+        <div className="table-pot-anchor" aria-hidden="true">
+          <div className="table-pot-pile">
+            <span className="pot-chip pot-chip-a">$</span>
+            <span className="pot-chip pot-chip-b">$</span>
+            <span className="pot-chip pot-chip-c">$</span>
+          </div>
+        </div>
+
+        {flyingChips.map((chip) => (
+          <div
+            key={chip.id}
+            className={`flying-chip chip-${chip.amount}`}
+            style={{
+              '--from-left': chip.left,
+              '--from-top': chip.top,
+            }}
+          >
+            ${chip.amount}
+          </div>
+        ))}
 
         {seatSlots.map((slot) => {
           const visual = visualSeatIndex(slot.seatIndex, mySeatIndex);
@@ -670,7 +737,11 @@ export function GameTable({
               type="button"
               className="ghost"
               disabled={iAmBank}
-              onClick={() => onBet(10)}
+              onClick={() => {
+                unlockAudio();
+                spawnChipFlight(10, mySeatIndex);
+                onBet(10);
+              }}
               title={iAmBank ? 'Bank does not bet against itself' : 'Bet against the Bank'}
             >
               {versusBank ? 'Bet $10 vs Bank' : 'Bet $10'}
@@ -679,7 +750,11 @@ export function GameTable({
               type="button"
               className="ghost"
               disabled={iAmBank}
-              onClick={() => onBet(50)}
+              onClick={() => {
+                unlockAudio();
+                spawnChipFlight(50, mySeatIndex);
+                onBet(50);
+              }}
               title={iAmBank ? 'Bank does not bet against itself' : 'Bet against the Bank'}
             >
               {versusBank ? 'Bet $50 vs Bank' : 'Bet $50'}

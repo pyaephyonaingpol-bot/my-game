@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { socket, SOCKET_URL } from './socket';
 import { GameTable } from './components/GameTable';
+import { GameHistory } from './components/GameHistory';
+import { fx, isMuted, toggleMuted, unlockAudio } from './fx';
 import './App.css';
 
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
@@ -30,6 +32,38 @@ function writeRoomSession(session) {
   }
 }
 
+function historyKey(roomId) {
+  return `skmHistory:${roomId || 'session'}`;
+}
+
+function readHistory(roomId) {
+  try {
+    const raw = sessionStorage.getItem(historyKey(roomId));
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeHistory(roomId, entries) {
+  try {
+    sessionStorage.setItem(historyKey(roomId), JSON.stringify(entries.slice(0, 40)));
+  } catch {
+    /* ignore */
+  }
+}
+
+function sameHistoryRound(a, b) {
+  if (!a || !b) return false;
+  if (a.id && b.id && a.id === b.id) return true;
+  return (
+    a.round === b.round &&
+    a.myPoints === b.myPoints &&
+    a.bankPoints === b.bankPoints &&
+    Math.abs((a.at || 0) - (b.at || 0)) < 8000
+  );
+}
+
 function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [currentRoom, setCurrentRoom] = useState(null);
@@ -37,12 +71,19 @@ function App() {
   const [error, setError] = useState('');
   const [matchingGame, setMatchingGame] = useState('');
   const [rejoining, setRejoining] = useState(() => Boolean(readRoomSession()?.roomId));
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState(() => readHistory(readRoomSession()?.roomId));
+  const [muted, setMutedState] = useState(() => isMuted());
+  const pendingActionRef = useRef(null);
+  const lastEmitRef = useRef(null);
+  const lastShowdownSig = useRef('');
 
   useEffect(() => {
     const persistRoomSession = (room) => {
       writeRoomSession({
         roomId: room.id,
         playerName: playerName.trim() || localStorage.getItem('playerName') || '',
+        gameType: room.gameType || '',
       });
     };
 
@@ -59,6 +100,13 @@ function App() {
       });
     };
 
+    const flushPendingAction = () => {
+      const pending = pendingActionRef.current;
+      if (!pending) return;
+      pendingActionRef.current = null;
+      socket.emit(pending.event, pending.payload || {});
+    };
+
     const onConnect = () => {
       setConnected(true);
       tryRejoin();
@@ -70,6 +118,8 @@ function App() {
       setRejoining(false);
       setError('');
       persistRoomSession(room);
+      setHistory(readHistory(room.id));
+      flushPendingAction();
     };
     const onJoined = ({ room }) => {
       setCurrentRoom(room);
@@ -77,26 +127,89 @@ function App() {
       setRejoining(false);
       setError('');
       persistRoomSession(room);
+      setHistory(readHistory(room.id));
+      flushPendingAction();
     };
     const onLeft = () => {
       setCurrentRoom(null);
       setRejoining(false);
       writeRoomSession(null);
+      pendingActionRef.current = null;
     };
     const onState = (room) => {
       setCurrentRoom(room);
       setRejoining(false);
       setError('');
       persistRoomSession(room);
+      flushPendingAction();
     };
-    const onError = ({ message }) => {
+    const onError = ({ message, recoverable } = {}) => {
       setMatchingGame('');
+      const msg = message || 'Something went wrong.';
+
+      // Soft-recover membership instead of kicking the player to lobby mid-hand.
+      if (recoverable || /not in a room/i.test(msg)) {
+        const session = readRoomSession();
+        if (session?.roomId) {
+          if (lastEmitRef.current && !pendingActionRef.current) {
+            pendingActionRef.current = lastEmitRef.current;
+          }
+          setRejoining(true);
+          setError('Reconnecting to your table…');
+          socket.emit('room:rejoin', {
+            roomId: session.roomId,
+            playerName: session.playerName || playerName.trim(),
+          });
+          return;
+        }
+      }
+
       setRejoining(false);
-      if (message?.includes('Could not restore your seat') || message?.includes('Room not found')) {
+      if (msg.includes('Could not restore your seat') || msg.includes('Room not found')) {
         writeRoomSession(null);
         setCurrentRoom(null);
       }
-      setError(message || 'Something went wrong.');
+      setError(msg);
+    };
+
+    const onRoundResult = (payload = {}) => {
+      const room = payload.room;
+      const roomId = room?.id || readRoomSession()?.roomId;
+      const myId = socket.id;
+      const comparisons = payload.comparisons || payload.room?.lastShowdown?.comparisons || [];
+      const mine = comparisons.find((c) => c.playerId === myId);
+      const bankEval = payload.bankEval || payload.room?.lastShowdown?.bankEval;
+      const winnerIds = payload.winnerIds || payload.room?.lastShowdown?.winnerIds || [];
+      const forfeit = room?.myDecision === 'forfeit' || mine?.forfeit;
+      const won = Boolean(mine?.winner === 'player' || winnerIds.includes(myId));
+      const tied = Boolean(mine?.winner === 'tie' || mine?.tie);
+      const lost = !won && !tied && !forfeit && Boolean(mine || winnerIds.length);
+
+      if (won) fx.win();
+      else if (lost) fx.lose();
+
+      const entry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        round: (room?.dealerRotationCount || 0) + 1,
+        at: Date.now(),
+        myPoints: room?.myHand?.points ?? mine?.playerPoints ?? mine?.points ?? null,
+        myLabel: room?.myHand?.label || mine?.playerLabel || null,
+        bankPoints: bankEval?.points ?? payload.bankPoints ?? null,
+        bankLabel: bankEval?.label || payload.bankLabel || null,
+        won,
+        lost,
+        tied,
+        forfeit,
+        winnerIds,
+        payoutText: mine?.payoutText || mine?.netText || null,
+      };
+
+      setHistory((prev) => {
+        if (prev.some((p) => sameHistoryRound(p, entry))) return prev;
+        const next = [entry, ...prev].slice(0, 40);
+        writeHistory(roomId, next);
+        return next;
+      });
     };
 
     socket.on('connect', onConnect);
@@ -107,9 +220,12 @@ function App() {
     socket.on('room:left', onLeft);
     socket.on('room:state', onState);
     socket.on('room:error', onError);
+    socket.on('game:roundResult', onRoundResult);
 
     if (!socket.connected) {
       socket.connect();
+    } else {
+      tryRejoin();
     }
 
     return () => {
@@ -121,6 +237,7 @@ function App() {
       socket.off('room:left', onLeft);
       socket.off('room:state', onState);
       socket.off('room:error', onError);
+      socket.off('game:roundResult', onRoundResult);
     };
   }, []);
 
@@ -128,9 +245,79 @@ function App() {
     localStorage.setItem('playerName', playerName);
   }, [playerName]);
 
+  // Fallback history capture when only lastShowdown updates via room:state
+  useEffect(() => {
+    const showdown = currentRoom?.lastShowdown;
+    if (!showdown || !currentRoom?.id) return;
+    const sig = JSON.stringify({
+      bank: showdown.bankLabel || showdown.bankPoints,
+      hands: (showdown.hands || []).map((h) => [h.playerId, h.points, h.won]),
+      at: showdown.at || showdown.settledAt || showdown.bankerName,
+    });
+    if (sig === lastShowdownSig.current) return;
+    lastShowdownSig.current = sig;
+
+    const myId = socket.id;
+    const me = (showdown.hands || []).find((h) => h.playerId === myId);
+    if (!me && !(showdown.comparisons || []).some((c) => c.playerId === myId)) return;
+
+    const comparison = (showdown.comparisons || []).find((c) => c.playerId === myId);
+    const won = Boolean(me?.won || comparison?.winner === 'player');
+    const tied = Boolean(comparison?.winner === 'tie');
+    const forfeit = Boolean(comparison?.forfeit || currentRoom.myDecision === 'forfeit');
+    const entry = {
+      id: `sd-${sig.slice(0, 24)}`,
+      round: (currentRoom.dealerRotationCount || 0) + 1,
+      at: Date.now(),
+      myPoints: me?.points ?? comparison?.playerPoints ?? currentRoom.myHand?.points ?? null,
+      myLabel: me?.label || comparison?.playerLabel || currentRoom.myHand?.label || null,
+      bankPoints: showdown.bankPoints ?? showdown.bankEval?.points ?? null,
+      bankLabel: showdown.bankLabel || showdown.bankEval?.label || null,
+      won,
+      lost: !won && !tied && !forfeit,
+      tied,
+      forfeit,
+      winnerIds: showdown.winnerIds || [],
+      payoutText: comparison?.payoutText || me?.payoutText || null,
+    };
+
+    setHistory((prev) => {
+      if (prev.some((p) => sameHistoryRound(p, entry))) return prev;
+      const next = [entry, ...prev].slice(0, 40);
+      writeHistory(currentRoom.id, next);
+      return next;
+    });
+  }, [currentRoom]);
+
+  const emitGame = (event, payload = {}) => {
+    setError('');
+    unlockAudio();
+    const session = readRoomSession();
+    const roomId = currentRoom?.id || session?.roomId;
+    const fullPayload = roomId ? { ...payload, roomId } : payload;
+    lastEmitRef.current = { event, payload: fullPayload };
+
+    if (!socket.connected) {
+      pendingActionRef.current = { event, payload: fullPayload };
+      setError('Reconnecting… action will retry.');
+      return;
+    }
+    if (!currentRoom && session?.roomId) {
+      pendingActionRef.current = { event, payload: fullPayload };
+      setRejoining(true);
+      socket.emit('room:rejoin', {
+        roomId: session.roomId,
+        playerName: session.playerName || playerName.trim(),
+      });
+      return;
+    }
+    socket.emit(event, fullPayload);
+  };
+
   const quickJoin = (gameType) => {
     if (!socket || currentRoom || matchingGame) return;
     setError('');
+    unlockAudio();
     setMatchingGame(gameType);
     socket.emit('match:quickJoin', { gameType, playerName: playerName.trim() });
   };
@@ -139,42 +326,22 @@ function App() {
     if (!socket) return;
     setError('');
     writeRoomSession(null);
+    pendingActionRef.current = null;
     socket.emit('room:leave');
   };
 
-  const placeBet = (amount) => {
-    setError('');
-    socket.emit('game:bet', { amount });
-  };
+  const placeBet = (amount) => emitGame('game:bet', { amount });
+  const startRound = () => emitGame('game:startRound');
+  const showdown = () => emitGame('game:deal');
+  const hit = () => emitGame('game:hit');
+  const stay = () => emitGame('game:stay');
+  const forfeit = () => emitGame('game:forfeit');
+  const rollDice = () => emitGame('game:roll');
 
-  const startRound = () => {
-    setError('');
-    socket.emit('game:startRound');
-  };
-
-  const showdown = () => {
-    setError('');
-    socket.emit('game:deal');
-  };
-
-  const hit = () => {
-    setError('');
-    socket.emit('game:hit');
-  };
-
-  const stay = () => {
-    setError('');
-    socket.emit('game:stay');
-  };
-
-  const forfeit = () => {
-    setError('');
-    socket.emit('game:forfeit');
-  };
-
-  const rollDice = () => {
-    setError('');
-    socket.emit('game:roll');
+  const onToggleMute = () => {
+    const next = toggleMuted();
+    setMutedState(next);
+    if (!next) unlockAudio();
   };
 
   const rules = currentRoom?.rules || {};
@@ -310,12 +477,24 @@ function App() {
               </div>
             )}
 
+            <button type="button" className="ghost history-btn" onClick={() => setHistoryOpen(true)}>
+              History
+            </button>
+            <button
+              type="button"
+              className="ghost mute-btn"
+              onClick={onToggleMute}
+              title={muted ? 'Unmute sounds' : 'Mute sounds'}
+            >
+              {muted ? 'Unmute' : 'Sound'}
+            </button>
             <button type="button" className="danger leave-btn" onClick={leaveRoom}>
               Leave
             </button>
           </header>
 
           {error && <p className="error room-error">{error}</p>}
+          {rejoining && <p className="muted room-error">Restoring your seat…</p>}
 
           <div className="room-table-area">
             {isCardGame && (
@@ -368,6 +547,13 @@ function App() {
           </div>
         </section>
       )}
+
+      <GameHistory
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        entries={history}
+        socketId={socket.id}
+      />
     </div>
   );
 }
