@@ -10,7 +10,8 @@ const RESULT_DWELL_MS = 2800;
 /**
  * Peek modal: two facedown cards stuck together.
  * Bottom stays fixed; top card drags like AssistiveTouch, one card at a time.
- * After both (or the 3rd), Finish has a 20s auto-complete — never auto-wins on 8/9.
+ * 2-card 8/9 is AutoShan only if the player presses Finish; Hit draws a 3rd instead.
+ * After the 3rd card, Finish has a 20s auto-dismiss.
  */
 export function SqueezeModal({
   cards,
@@ -29,6 +30,7 @@ export function SqueezeModal({
   handPoints,
   handLabel,
   myDecision,
+  isNatural = false,
 }) {
   const safeCards = useMemo(
     () => (Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : []),
@@ -39,8 +41,6 @@ export function SqueezeModal({
   const [phase, setPhase] = useState('peek');
   const [finishLeft, setFinishLeft] = useState(null);
   const resultTimer = useRef(0);
-  const onStayRef = useRef(onStay);
-  onStayRef.current = onStay;
 
   const seatPeeked = useMemo(() => {
     const map = {};
@@ -97,16 +97,14 @@ export function SqueezeModal({
       setFinishLeft(left);
       if (left > 0) return;
       window.clearInterval(id);
+      // Countdown never Stay's a 2-card hand — AutoShan requires pressing Finish.
       if (safeCards.length >= 3) {
         closeModal();
-      } else {
-        onStayRef.current?.();
-        enterResult();
       }
     }, 200);
 
     return () => window.clearInterval(id);
-  }, [open, phase, showActions, finishArmed, safeCards.length, closeModal, enterResult]);
+  }, [open, phase, showActions, finishArmed, safeCards.length, closeModal]);
 
   useEffect(() => {
     if (!open || phase !== 'result') return undefined;
@@ -159,6 +157,7 @@ export function SqueezeModal({
         : `Your score: ${handPoints ?? '—'}`;
 
   const afterThird = myDecision === 'hit' && safeCards.length >= 3 && fullyPeeked;
+  const naturalClaim = Boolean(isNatural) && safeCards.length === 2 && fullyPeeked && myDecision !== 'hit';
   const hintText = (() => {
     if (myDecision === 'hit' && safeCards.length < 3) return 'Drawing your third card…';
     if (myDecision === 'forfeit') return 'Hand cleared';
@@ -173,9 +172,10 @@ export function SqueezeModal({
         ? `Finish now, or auto-finish in ${finishLeft}s`
         : 'Tap Finish when ready';
     }
-    return finishLeft != null
-      ? `Hit a third, or Finish (${finishLeft}s)`
-      : 'Choose Hit or Finish — 8/9 never auto-wins';
+    if (naturalClaim) {
+      return 'Natural 8/9 — Finish to auto-win, or Hit a 3rd to decline';
+    }
+    return 'Hit a third, or Finish to stand';
   })();
 
   const modal = (
@@ -258,7 +258,7 @@ export function SqueezeModal({
                       disabled={!canStay || !actionsReady}
                       onClick={handleFinish}
                     >
-                      Finish{finishLeft != null && actionsReady ? ` · ${finishLeft}s` : ''}
+                      {naturalClaim ? 'Finish · Auto win' : 'Finish'}
                     </button>
                     <button
                       type="button"

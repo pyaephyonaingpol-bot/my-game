@@ -98,6 +98,36 @@ const hitNatural = e2.hit(r2, { id: 'bank' });
 assert.ok(!hitNatural.error, hitNatural.error || 'natural may hit manually');
 console.log('✓ natural 8/9 can manually hit');
 
+// Finish/Stay on 2-card 9 is AutoShan; Hit then 3 cards is not
+{
+  const { engine: e4, room: r4 } = makeRoom();
+  r4.game.phase = 'drawing';
+  r4.game.hands = new Map([
+    ['bank', [{ rank: '9', suit: 's' }, { rank: 'K', suit: 'h' }]],
+    ['p2', [{ rank: '8', suit: 'd' }, { rank: 'Q', suit: 'c' }]],
+    ['p3', [{ rank: '4', suit: 'c' }, { rank: '3', suit: 'd' }]],
+  ]);
+  r4.game.decisions = new Map([
+    ['bank', 'pending'],
+    ['p2', 'pending'],
+    ['p3', 'pending'],
+  ]);
+  r4.game.deck = [{ rank: '2', suit: 's' }];
+
+  const bankStay = e4.stay(r4, { id: 'bank' });
+  assert.ok(!bankStay.error, bankStay.error);
+  assert.strictEqual(r4.game.decisions.get('bank'), 'stay');
+  const { isAutoShan: autoShanFn, evaluateShanKoeMeeHand } = require('./shanKoeMeeHands');
+  assert.equal(autoShanFn(r4.game.hands.get('bank')), true);
+  assert.equal(evaluateShanKoeMeeHand(r4.game.hands.get('bank')).natural, true);
+
+  const p2Hit = e4.hit(r4, { id: 'p2' });
+  assert.ok(!p2Hit.error, p2Hit.error);
+  assert.equal(r4.game.hands.get('p2').length, 3);
+  assert.equal(autoShanFn(r4.game.hands.get('p2')), false);
+  console.log('✓ Finish keeps 2-card AutoShan; Hit declines it');
+}
+
 // Strict 5 showdowns then bank rotates
 {
   const { engine: e3, room: r3 } = makeRoom();

@@ -134,7 +134,7 @@ function evaluateShanKoeMeeHand(cards) {
     };
   }
 
-  // AutoShan / Koe — natural 8 or 9 with exactly 2 cards (no 3rd card allowed)
+  // AutoShan / Koe — natural 8 or 9 with exactly 2 cards (Hit a 3rd declines this)
   if (isAutoShan(cards)) {
     const koeLabel = points === 9 ? 'Koe Mee · Natural 9' : 'AutoShan · Natural 8';
     return {
