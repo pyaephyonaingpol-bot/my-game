@@ -75,17 +75,55 @@ class LudoEngine extends GameEngine {
   }
 
   nextTurn(room) {
-    const seats = occupiedSeats(room);
+    const seats = occupiedSeats(room).filter((id) => !room.game.rankings.includes(id));
     if (!seats.length) {
       room.game.turnPlayerId = null;
+      room.game.pendingRoll = null;
+      room.game.extraTurn = false;
       return;
     }
-    const idx = seats.indexOf(room.game.turnPlayerId);
-    const start = idx >= 0 ? idx : 0;
-    room.game.turnPlayerId = seats[(start + 1) % seats.length];
+    const current = room.game.turnPlayerId;
+    let idx = seats.indexOf(current);
+    // If current player finished / left, start from previous occupied order.
+    if (idx < 0) {
+      const all = occupiedSeats(room);
+      const prev = all.indexOf(current);
+      // Pick the next unfinished seat after previous position in full order
+      for (let offset = 1; offset <= all.length; offset += 1) {
+        const candidate = all[(Math.max(prev, 0) + offset) % all.length];
+        if (seats.includes(candidate)) {
+          room.game.turnPlayerId = candidate;
+          room.game.pendingRoll = null;
+          room.game.extraTurn = false;
+          return;
+        }
+      }
+      room.game.turnPlayerId = seats[0];
+    } else {
+      room.game.turnPlayerId = seats[(idx + 1) % seats.length];
+    }
     room.game.pendingRoll = null;
-    room.game.lastRoll = null;
     room.game.extraTurn = false;
+    // Keep lastRoll so the table can show what was just rolled.
+  }
+
+  captureOn(room, moverId, cell) {
+    if (cell == null || isSafeCell(cell)) return null;
+    const captured = [];
+    for (const [playerId, tokens] of room.game.tokensByPlayer) {
+      if (playerId === moverId) continue;
+      if (room.game.rankings.includes(playerId)) continue;
+      const color = room.game.colors[playerId];
+      for (const token of tokens) {
+        if (tokenMainCell(token, color) === cell) {
+          token.pathIndex = YARD;
+          captured.push({ playerId, tokenId: token.id, color });
+        }
+      }
+    }
+    if (!captured.length) return null;
+    // Primary payload stays a single object for UI burst; list all for clients that care.
+    return { ...captured[0], all: captured, count: captured.length };
   }
 
   publicPlayer(player, room) {
@@ -156,29 +194,18 @@ class LudoEngine extends GameEngine {
     return tokens.find((t) => t.id === tokenId) || null;
   }
 
-  captureOn(room, moverId, cell) {
-    if (cell == null || isSafeCell(cell)) return null;
-    for (const [playerId, tokens] of room.game.tokensByPlayer) {
-      if (playerId === moverId) continue;
-      const color = room.game.colors[playerId];
-      for (const token of tokens) {
-        if (tokenMainCell(token, color) === cell) {
-          token.pathIndex = YARD;
-          return { playerId, tokenId: token.id, color };
-        }
-      }
-    }
-    return null;
-  }
-
   checkFinished(room, playerId) {
     const tokens = room.game.tokensByPlayer.get(playerId) || [];
     return tokens.every((t) => t.pathIndex === FINISHED || t.pathIndex >= 57);
   }
 
   roll(room, socket) {
-    if (room.game.winnerId && room.game.rankings.length >= occupiedSeats(room).length - 1) {
+    const unfinished = occupiedSeats(room).filter((id) => !room.game.rankings.includes(id));
+    if (unfinished.length <= 1 && room.game.winnerId) {
       return { error: 'This Ludo match is finished.' };
+    }
+    if (room.game.rankings.includes(socket.id)) {
+      return { error: 'You already finished — waiting for other rankings.' };
     }
     if (socket.id !== room.game.turnPlayerId) {
       return { error: 'Wait for your turn to roll.' };
@@ -215,6 +242,7 @@ class LudoEngine extends GameEngine {
             legalMoves: [],
             passed: true,
             turnPlayerId: room.game.turnPlayerId,
+            extraTurn: roll === 6,
           },
         },
       };
@@ -282,8 +310,8 @@ class LudoEngine extends GameEngine {
     }
 
     const gotExtra = roll === 6 || Boolean(captured) || Boolean(move.finished);
-    if (finishedPlayer || room.game.winnerId === playerId) {
-      // Winner's turn ends; others may continue for rankings
+    if (finishedPlayer) {
+      // Winner / finisher yields the turn so remaining players can race for rankings.
       this.nextTurn(room);
     } else if (gotExtra) {
       room.game.extraTurn = true;
@@ -299,7 +327,10 @@ class LudoEngine extends GameEngine {
           gameType: this.gameType,
           playerId,
           tokenId: move.tokenId,
+          tokenIndex: token.index,
+          color,
           roll,
+          from: move.from,
           to: token.pathIndex,
           captured,
           finished: Boolean(move.finished),

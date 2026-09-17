@@ -10,7 +10,7 @@
     "start": "node server.js",
     "client": "npm run dev --prefix client",
     "build": "npm run build --prefix client",
-    "test": "node games/shanKoeMeeHands.test.js && node games/shanKoeMee.integration.test.js && node games/multiGame.test.js"
+    "test": "node games/shanKoeMeeHands.test.js && node games/shanKoeMee.integration.test.js && node games/multiGame.test.js && node games/ludo.test.js && node client/src/auth/auth.smoke.test.js"
   },
   "keywords": [],
   "author": "",

@@ -1,37 +1,63 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fx, unlockAudio } from '../fx';
 import { socket } from '../socket';
 import {
   MAIN_PATH_52,
-  HOME_PATH,
-  YARD_SLOTS,
   COLOR_HEX,
+  COLOR_SOFT,
   SAFE_CELLS,
   tokenGridPos,
+  cellToPercent,
+  buildMoveSteps,
+  homeColorAt,
 } from './ludoBoardLayout';
 import './LudoBoard.css';
 
 const GRID = 15;
+const TURN_SECONDS = 30;
+
+const DICE_PIPS = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
 
 function cellType(r, c) {
-  // Center home triangle zone
   if (r >= 6 && r <= 8 && c >= 6 && c <= 8) return 'center';
-  // Yards
   if (r <= 5 && c <= 5) return 'yard-green';
   if (r <= 5 && c >= 9) return 'yard-yellow';
   if (r >= 9 && c <= 5) return 'yard-red';
   if (r >= 9 && c >= 9) return 'yard-blue';
-  // Cross arms
   if ((r >= 6 && r <= 8) || (c >= 6 && c <= 8)) return 'path';
   return 'empty';
 }
 
+function DiceFace({ value, spinning }) {
+  const pips = DICE_PIPS[value] || [];
+  return (
+    <div className={`ludo-dice-face ${spinning ? 'is-spinning' : ''}`} aria-label={`Dice ${value || ''}`}>
+      <div className="ludo-dice-grid">
+        {Array.from({ length: 9 }, (_, i) => (
+          <span key={i} className={pips.includes(i) ? 'pip on' : 'pip'} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
- * Premium Ludo board with dice, tokens, capture, and turn highlights.
+ * Premium Ludo table — vibrant board, dice tumble, sliding tokens, turn timer.
  */
 export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const [diceSpin, setDiceSpin] = useState(false);
   const [displayRoll, setDisplayRoll] = useState(null);
+  const [turnLeft, setTurnLeft] = useState(TURN_SECONDS);
+  const [animOverrides, setAnimOverrides] = useState({}); // tokenId -> {left, top}
+  const [captureBurst, setCaptureBurst] = useState(null);
+  const animRef = useRef(0);
   const ludo = room.ludo || {};
   const isMyTurn = ludo.turnPlayerId === socketId;
   const pendingRoll = ludo.pendingRoll;
@@ -39,6 +65,17 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const legalIds = useMemo(() => new Set(legalMoves.map((m) => m.tokenId)), [legalMoves]);
   const winnerId = ludo.winnerId;
   const myColor = ludo.colors?.[socketId];
+  const players = room.players || [];
+  const turnPlayer = players.find((p) => p.id === ludo.turnPlayerId);
+
+  // Turn timer resets whenever the active seat changes
+  useEffect(() => {
+    setTurnLeft(TURN_SECONDS);
+    const id = setInterval(() => {
+      setTurnLeft((t) => Math.max(0, t - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [ludo.turnPlayerId, ludo.lastRoll, ludo.pendingRoll]);
 
   useEffect(() => {
     const onRolled = (payload = {}) => {
@@ -49,27 +86,71 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
       const iv = setInterval(() => {
         setDisplayRoll(1 + Math.floor(Math.random() * 6));
         n += 1;
-        if (n > 8) {
+        if (n > 10) {
           clearInterval(iv);
           setDisplayRoll(payload.roll);
           setDiceSpin(false);
           fx.reveal();
         }
-      }, 50);
+      }, 55);
     };
+
     const onMoved = (payload = {}) => {
       unlockAudio();
-      if (payload.captured) fx.lose();
-      else fx.slide();
+      const tokenId = payload.tokenId;
+      const color = payload.color || ludo.colors?.[payload.playerId];
+      const from = payload.from;
+      const to = payload.to;
+      const steps = buildMoveSteps(color, from, to, payload.tokenIndex ?? 0);
+      const seq = (animRef.current += 1);
+
+      if (steps.length > 1) {
+        let i = 0;
+        const tick = () => {
+          if (animRef.current !== seq) return;
+          const pos = steps[i];
+          const pct = cellToPercent(pos);
+          if (pct) {
+            setAnimOverrides((prev) => ({ ...prev, [tokenId]: pct }));
+          }
+          i += 1;
+          if (i < steps.length) {
+            setTimeout(tick, 90);
+          } else {
+            setTimeout(() => {
+              if (animRef.current !== seq) return;
+              setAnimOverrides((prev) => {
+                const next = { ...prev };
+                delete next[tokenId];
+                return next;
+              });
+            }, 40);
+          }
+        };
+        tick();
+      }
+
+      if (payload.captured) {
+        fx.lose();
+        const cell = payload.captured;
+        setCaptureBurst({
+          id: Date.now(),
+          color: cell.color || 'red',
+        });
+        setTimeout(() => setCaptureBurst(null), 700);
+      } else {
+        fx.slide();
+      }
       if (payload.finished) fx.win();
     };
+
     socket.on('game:ludoRolled', onRolled);
     socket.on('game:ludoMoved', onMoved);
     return () => {
       socket.off('game:ludoRolled', onRolled);
       socket.off('game:ludoMoved', onMoved);
     };
-  }, []);
+  }, [ludo.colors]);
 
   useEffect(() => {
     if (ludo.lastRoll != null && !diceSpin) setDisplayRoll(ludo.lastRoll);
@@ -87,9 +168,8 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     return list;
   }, [ludo.tokens]);
 
-  const players = room.players || [];
-
   const handleRoll = () => {
+    if (!isMyTurn || pendingRoll != null || diceSpin) return;
     unlockAudio();
     setDiceSpin(true);
     onRoll?.();
@@ -98,106 +178,186 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const handleTokenClick = (token) => {
     if (!isMyTurn || pendingRoll == null) return;
     if (!legalIds.has(token.id)) return;
+    if (animOverrides[token.id]) return;
     unlockAudio();
     fx.tap();
     onMove?.(token.id);
   };
 
+  const timerPct = (turnLeft / TURN_SECONDS) * 100;
+
   return (
     <div className="ludo-stage-board">
-      <div className="ludo-table-wrap">
-        <aside className="ludo-sidebar">
-          {players.map((p) => {
-            const color = ludo.colors?.[p.id] || 'red';
-            const active = ludo.turnPlayerId === p.id;
-            const finished = p.finishedTokens || 0;
-            return (
-              <div
-                key={p.id}
-                className={`ludo-player-card color-${color} ${active ? 'is-turn' : ''}`}
-              >
-                <span className="ludo-player-swatch" style={{ background: COLOR_HEX[color] }} />
-                <div>
-                  <strong>
-                    {p.name}
-                    {p.id === socketId ? ' (you)' : ''}
-                  </strong>
-                  <span>
-                    {color} · {finished}/4 home
-                    {active ? ' · turn' : ''}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </aside>
-
-        <div className="ludo-board-frame">
-          <div className="ludo-board" style={{ '--cols': GRID }}>
-            {Array.from({ length: GRID * GRID }, (_, i) => {
-              const r = Math.floor(i / GRID);
-              const c = i % GRID;
-              const type = cellType(r, c);
-              const mainIdx = MAIN_PATH_52.findIndex((p) => p.r === r && p.c === c);
-              const isSafe = mainIdx >= 0 && SAFE_CELLS.has(mainIdx);
-              const isHome =
-                Object.values(HOME_PATH).some((path) => path.some((p) => p.r === r && p.c === c));
+      <div className="ludo-felt">
+        <div className="ludo-table-wrap">
+          <aside className="ludo-sidebar">
+            {players.map((p) => {
+              const color = ludo.colors?.[p.id] || 'red';
+              const active = ludo.turnPlayerId === p.id;
+              const finished = p.finishedTokens || 0;
+              const initials = (p.name || '?').slice(0, 2).toUpperCase();
               return (
                 <div
-                  key={`${r}-${c}`}
-                  className={`ludo-cell ${type} ${isSafe ? 'is-safe' : ''} ${isHome ? 'is-home' : ''}`}
-                  data-r={r}
-                  data-c={c}
+                  key={p.id}
+                  className={`ludo-player-card color-${color} ${active ? 'is-turn' : ''}`}
                 >
-                  {isSafe && <span className="ludo-star" aria-hidden="true">★</span>}
+                  <div
+                    className="ludo-avatar"
+                    style={{
+                      borderColor: COLOR_HEX[color],
+                      background: `linear-gradient(145deg, ${COLOR_SOFT[color]}, ${COLOR_HEX[color]})`,
+                    }}
+                  >
+                    {initials}
+                  </div>
+                  <div className="ludo-player-meta">
+                    <strong>
+                      {p.name}
+                      {p.id === socketId ? ' (you)' : ''}
+                    </strong>
+                    <span>
+                      {color} · {finished}/4 home
+                    </span>
+                    {active && (
+                      <div className="ludo-mini-timer" aria-hidden="true">
+                        <i style={{ width: `${timerPct}%`, background: COLOR_HEX[color] }} />
+                      </div>
+                    )}
+                  </div>
+                  {active && <span className="ludo-turn-badge">Turn</span>}
                 </div>
               );
             })}
+          </aside>
 
-            {tokens.map((t) => {
-              if (!t.pos) return null;
-              const movable = legalIds.has(t.id);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`ludo-token color-${t.color} ${movable ? 'is-movable' : ''}`}
-                  style={{
-                    gridRow: t.pos.r + 1,
-                    gridColumn: t.pos.c + 1,
-                    background: COLOR_HEX[t.color],
-                  }}
-                  disabled={!movable}
-                  onClick={() => handleTokenClick(t)}
-                  aria-label={`${t.color} token ${t.index + 1}`}
-                />
-              );
-            })}
-          </div>
-        </div>
+          <div className="ludo-board-frame">
+            <div className="ludo-board-glow" aria-hidden="true" />
+            <div className="ludo-board" role="img" aria-label="Ludo board">
+              {Array.from({ length: GRID * GRID }, (_, i) => {
+                const r = Math.floor(i / GRID);
+                const c = i % GRID;
+                const type = cellType(r, c);
+                const mainIdx = MAIN_PATH_52.findIndex((p) => p.r === r && p.c === c);
+                const isSafe = mainIdx >= 0 && SAFE_CELLS.has(mainIdx);
+                const homeColor = homeColorAt(r, c);
+                const isStart =
+                  (mainIdx === 0 && type === 'path') ||
+                  (mainIdx === 13 && type === 'path') ||
+                  (mainIdx === 26 && type === 'path') ||
+                  (mainIdx === 39 && type === 'path');
+                return (
+                  <div
+                    key={`${r}-${c}`}
+                    className={[
+                      'ludo-cell',
+                      type,
+                      isSafe ? 'is-safe' : '',
+                      homeColor ? `home-${homeColor}` : '',
+                      isStart ? 'is-start' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  >
+                    {isSafe && <span className="ludo-star" aria-hidden="true" />}
+                  </div>
+                );
+              })}
 
-        <div className="ludo-controls-panel">
-          <div className={`ludo-dice ${diceSpin ? 'is-spinning' : ''}`} aria-live="polite">
-            {displayRoll ?? '—'}
+              {/* Center home triangles */}
+              <div className="ludo-home-center" aria-hidden="true">
+                <span className="tri red" />
+                <span className="tri green" />
+                <span className="tri yellow" />
+                <span className="tri blue" />
+              </div>
+
+              {/* Yard pads */}
+              {['green', 'yellow', 'red', 'blue'].map((color) => (
+                <div key={color} className={`ludo-yard-pad yard-${color}`} aria-hidden="true">
+                  <div className="ludo-yard-inner">
+                    {[0, 1, 2, 3].map((n) => (
+                      <span key={n} className="ludo-yard-dot" />
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              {tokens.map((t) => {
+                if (!t.pos && !animOverrides[t.id]) return null;
+                const movable = legalIds.has(t.id);
+                const override = animOverrides[t.id];
+                const pct = override || cellToPercent(t.pos);
+                if (!pct) return null;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`ludo-token color-${t.color} ${movable ? 'is-movable' : ''} ${
+                      override ? 'is-sliding' : ''
+                    }`}
+                    style={{
+                      left: pct.left,
+                      top: pct.top,
+                      '--token': COLOR_HEX[t.color],
+                      '--token-soft': COLOR_SOFT[t.color],
+                    }}
+                    disabled={!movable}
+                    onClick={() => handleTokenClick(t)}
+                    aria-label={`${t.color} token ${t.index + 1}`}
+                  >
+                    <span className="ludo-token-core" />
+                  </button>
+                );
+              })}
+
+              {captureBurst && (
+                <div className={`ludo-capture-burst color-${captureBurst.color}`} key={captureBurst.id} />
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            className="primary ludo-roll-btn"
-            disabled={!isMyTurn || pendingRoll != null || Boolean(winnerId && winnerId === socketId)}
-            onClick={handleRoll}
-          >
-            {pendingRoll != null ? 'Pick a token' : isMyTurn ? 'Roll dice' : 'Waiting…'}
-          </button>
-          {pendingRoll != null && isMyTurn && (
-            <p className="ludo-hint">Tap a glowing token to move {pendingRoll} steps</p>
-          )}
-          {myColor && <p className="ludo-hint">You are {myColor}</p>}
-          {winnerId && (
-            <p className="ludo-winner">
-              Winner: {players.find((p) => p.id === winnerId)?.name || 'Player'}
-              {ludo.rankings?.length > 1 ? ` · Rankings ${ludo.rankings.length}` : ''}
-            </p>
-          )}
+
+          <div className="ludo-controls-panel">
+            <div className={`ludo-turn-banner ${isMyTurn ? 'is-mine' : ''}`}>
+              {winnerId
+                ? `Winner · ${players.find((p) => p.id === winnerId)?.name || 'Player'}`
+                : isMyTurn
+                  ? 'Your turn'
+                  : `${turnPlayer?.name || 'Player'}'s turn`}
+            </div>
+
+            <div className="ludo-timer-ring" style={{ '--pct': `${timerPct}%` }}>
+              <DiceFace value={displayRoll} spinning={diceSpin} />
+              <span className="ludo-timer-label">{turnLeft}s</span>
+            </div>
+
+            <button
+              type="button"
+              className="primary ludo-roll-btn"
+              disabled={
+                !isMyTurn ||
+                pendingRoll != null ||
+                diceSpin ||
+                Boolean(winnerId && ludo.rankings?.includes(socketId))
+              }
+              onClick={handleRoll}
+            >
+              {pendingRoll != null ? 'Pick a token' : isMyTurn ? 'Roll dice' : 'Waiting…'}
+            </button>
+
+            {pendingRoll != null && isMyTurn && (
+              <p className="ludo-hint">Tap a glowing token · move {pendingRoll}</p>
+            )}
+            {myColor && <p className="ludo-hint you-are">You are {myColor}</p>}
+            {ludo.rankings?.length > 0 && (
+              <ol className="ludo-rankings">
+                {ludo.rankings.map((id, i) => (
+                  <li key={id}>
+                    #{i + 1} {players.find((p) => p.id === id)?.name || 'Player'}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
         </div>
       </div>
     </div>
