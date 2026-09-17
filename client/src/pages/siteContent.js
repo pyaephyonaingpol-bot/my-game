@@ -24,12 +24,12 @@ export const LEGAL_PAGES = {
       {
         heading: '18+ only',
         headingMy: 'အသက် ၁၈ နှစ်နှင့်အထက်သာ',
-        body: 'You must confirm you are 18 or older before signing in or joining a table. This is entertainment for adults. Follow the laws where you live.',
+        body: 'After you sign in, you confirm you are 18 or older before joining a table. This is entertainment for adults. Follow the laws where you live.',
       },
       {
         heading: 'Accounts',
         headingMy: 'အကောင့်',
-        body: 'Google Sign-In creates a profile for display name, chip balance, and recent hands. You can read tables from the lobby after authorization.',
+        body: 'Google Sign-In creates a profile for display name, chip balance, and recent hands. After you confirm you are 18+, you can sit at tables from the lobby.',
       },
     ],
   },
@@ -45,17 +45,17 @@ export const LEGAL_PAGES = {
       {
         q: 'Why do I have to confirm I am 18+?',
         qMy: 'ဘာကြောင့် ၁၈ နှစ်ပြည့်ကြောင်း အတည်ပြုရသနည်း။',
-        a: 'This club is for adults. You cannot sign in or sit at a table until you confirm you are 18 or older and accept the Terms, Privacy Policy, and responsible-play rules.',
+        a: 'This club is for adults. Sign in first, then tick that you are 18 or older. You cannot sit at a table until that box is checked.',
       },
       {
         q: 'How do I sign in?',
         qMy: 'ဘယ်လို ဝင်ရမလဲ။',
-        a: 'Use Sign Up / Sign In with Google on the login page. We never see your Google password. Chips and history attach to that account.',
+        a: 'Use Continue with Google on the login page. We never see your Google password. After you sign in, confirm you are 18+ to enter the tables. Chips and history attach to that account.',
       },
       {
         q: 'Can I play if Google is not configured yet?',
         qMy: 'Google မချိတ်ရသေးရင် ကစားလို့ရသလား။',
-        a: 'On demo servers without Google keys you may continue as a guest after 18+ authorization. Production clubs require Google.',
+        a: 'On demo servers without Google keys you may continue as a guest, then confirm you are 18+. Production clubs require Google.',
       },
       {
         q: 'How does Shan Koe Mee work here?',
@@ -85,7 +85,7 @@ export const LEGAL_PAGES = {
     kickerMy: 'အသုံးပြုမှု စည်းကမ်းချက်များ',
     title: 'Rules for using Game Platform',
     titleMy: 'Game Platform သုံးရန် စည်းကမ်း',
-    intro: 'By confirming 18+ and signing in, you agree to these terms. If you do not agree, do not use the club.',
+    intro: 'By signing in and then confirming you are 18+, you agree to these terms. If you do not agree, do not use the club.',
     introMy: '၁၈+ အတည်ပြုပြီး ဝင်ရောက်ခြင်းသည် ဤစည်းကမ်းများကို လက်ခံခြင်းဖြစ်သည်။',
     sections: [
       {
@@ -233,11 +233,12 @@ export const LEGAL_PAGES = {
 
 export const AGE_COPY = {
   badge: '18+',
-  headline: 'Adults only',
+  headline: 'Confirm you are 18 or older',
   headlineMy: 'အသက် ၁၈ နှစ်နှင့်အထက်သာ',
-  body: 'Confirm your age, accept the club rules, then sign in. Tables stay behind this gate.',
-  bodyMy: 'အသက်အတည်ပြုပြီး စည်းကမ်းလက်ခံမှ ဝင်ရောက်ပါ။ စားပွဲများကို ဤအဆင့်နောက်တွင်သာ ဖွင့်သည်။',
-  adult: 'I am 18 or older',
+  body: 'Sign in with Google to keep your name, chips, and table history.',
+  afterSignup: 'Tick the box to enter the tables. Age confirmation happens after you create an account — not on the sign-in screen.',
+  bodyMy: 'အကောင့်ဝင်ပြီးမှ အသက် ၁၈ နှစ်ပြည့်ကြောင်း အမှန်ခြစ်ပါ။',
+  adult: 'I am 18 years of age or older',
   adultMy: 'ကျွန်ုပ် အသက် ၁၈ နှစ်ပြည့်ပြီး',
   minor: 'I am under 18',
   minorMy: 'ကျွန်ုပ် အသက် ၁၈ နှစ်မပြည့်သေး',
@@ -247,10 +248,4 @@ export const AGE_COPY = {
     'This club is only for players 18 years or older. You can still read About, FAQ, and Support.',
   blockedMy:
     'ဤကလပ်ကို အသက် ၁၈ နှစ်နှင့်အထက်သာ ဝင်ခွင့်ရှိသည်။ About, FAQ, Support ကို ဖတ်နိုင်သည်။',
-  terms: 'I agree to the Terms of Service',
-  termsMy: 'အသုံးပြုမှု စည်းကမ်းချက်များကို လက်ခံသည်',
-  privacy: 'I agree to the Privacy Policy',
-  privacyMy: 'ကိုယ်ရေးအချက်အလက် မူဝါဒကို လက်ခံသည်',
-  conduct: 'I understand this is 18+ play and I will play responsibly',
-  conductMy: '၁၈+ ကစားခြင်းဖြစ်ကြောင်း နားလည်ပြီး တာဝန်ရှိစွာ ကစားမည်',
 };

@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from './auth/AuthContext';
 import { isSupabaseConfigured } from './lib/supabase';
-import { canAccessTables, isGuestPlay, readAgeGate } from './auth/ageGate';
+import { canAccessTables, isGuestPlay, isRegistered, readAgeGate } from './auth/ageGate';
 import { matchRoute, PATHS, navigate } from './lib/nav';
 import { usePath } from './lib/usePath.js';
 import { SiteChrome } from './pages/SiteChrome.jsx';
@@ -9,15 +9,31 @@ import { LoginPage } from './pages/LoginPage.jsx';
 import { LegalPage } from './pages/LegalPages.jsx';
 import App from './App.jsx';
 
+function readGate() {
+  return {
+    ageStatus: readAgeGate().status,
+    guestPlay: isGuestPlay(),
+  };
+}
+
 export function AppShell() {
   const path = usePath();
   const route = matchRoute(path);
   const { isSignedIn, loading } = useAuth();
-  const allowed = canAccessTables({
-    ageStatus: readAgeGate().status,
+  const [gate, setGate] = useState(readGate);
+
+  const refreshGate = () => setGate(readGate());
+
+  const registered = isRegistered({
     isSignedIn,
     authConfigured: isSupabaseConfigured,
-    guestPlay: isGuestPlay(),
+    guestPlay: gate.guestPlay,
+  });
+  const allowed = canAccessTables({
+    ageStatus: gate.ageStatus,
+    isSignedIn,
+    authConfigured: isSupabaseConfigured,
+    guestPlay: gate.guestPlay,
   });
 
   useEffect(() => {
@@ -50,7 +66,7 @@ export function AppShell() {
   if (!allowed) {
     return (
       <SiteChrome>
-        <LoginPage />
+        <LoginPage registered={registered} onGateChange={refreshGate} />
       </SiteChrome>
     );
   }
