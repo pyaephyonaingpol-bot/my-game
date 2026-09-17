@@ -190,8 +190,62 @@ function findPokerWinners(playerHands) {
   return best;
 }
 
+/** All k-length combinations from arr (order preserved within each combo). */
+function combinations(arr, k) {
+  const out = [];
+  const n = arr.length;
+  if (k > n || k <= 0) return out;
+  const idx = Array.from({ length: k }, (_, i) => i);
+  for (;;) {
+    out.push(idx.map((i) => arr[i]));
+    let i = k - 1;
+    while (i >= 0 && idx[i] === i + n - k) i -= 1;
+    if (i < 0) break;
+    idx[i] += 1;
+    for (let j = i + 1; j < k; j += 1) idx[j] = idx[j - 1] + 1;
+  }
+  return out;
+}
+
+/** Best 5-card poker hand from 5–7 cards (Texas Hold'em). */
+function evaluateBestPokerHand(cards) {
+  if (!Array.isArray(cards) || cards.length < 5) {
+    throw new Error('Need at least 5 cards to evaluate a poker hand.');
+  }
+  if (cards.length === 5) return evaluatePokerHand(cards);
+
+  let best = null;
+  for (const five of combinations(cards, 5)) {
+    const ev = evaluatePokerHand(five);
+    if (!best || comparePokerHands(ev, best) > 0) best = ev;
+  }
+  return best;
+}
+
+function findHoldemWinners(playerHands) {
+  let best = [];
+  let bestEval = null;
+
+  for (const entry of playerHands) {
+    const evaluation = evaluateBestPokerHand(entry.cards);
+    const evaluated = { ...entry, evaluation };
+
+    if (!bestEval || comparePokerHands(evaluation, bestEval) > 0) {
+      best = [evaluated];
+      bestEval = evaluation;
+    } else if (comparePokerHands(evaluation, bestEval) === 0) {
+      best.push(evaluated);
+    }
+  }
+
+  return best;
+}
+
 module.exports = {
   evaluatePokerHand,
+  evaluateBestPokerHand,
   comparePokerHands,
   findPokerWinners,
+  findHoldemWinners,
+  combinations,
 };

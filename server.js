@@ -241,6 +241,7 @@ function publicRoom(room, viewerId = null) {
     id: room.id,
     name: room.name,
     gameType: room.gameType,
+    stake: room.stake || 'standard',
     maxPlayers: room.maxPlayers,
     playerCount,
     availableSpots: room.maxPlayers - playerCount,
@@ -281,19 +282,25 @@ function playerNameFrom(payload, socket) {
   return `Player-${socket.id.slice(0, 4)}`;
 }
 
-function findOpenRoom(gameType) {
+function findOpenRoom(gameType, stake = 'standard') {
   return Array.from(rooms.values())
-    .filter((room) => room.gameType === gameType && room.players.size < room.maxPlayers)
+    .filter(
+      (room) =>
+        room.gameType === gameType &&
+        room.players.size < room.maxPlayers &&
+        (room.stake || 'standard') === (stake || 'standard'),
+    )
     .sort((a, b) => b.players.size - a.players.size)[0];
 }
 
-function createMatchRoom(socket, gameType, playerName) {
+function createMatchRoom(socket, gameType, playerName, stake = 'standard') {
   const engine = createGameEngine(gameType);
   const roomId = createRoomId();
   const room = {
     id: roomId,
     name: `${gameType} ${roomId.slice(0, 4).toUpperCase()}`,
     gameType,
+    stake: stake || 'standard',
     maxPlayers: DEFAULT_MAX_PLAYERS[gameType] || 4,
     hostId: socket.id,
     engine,
@@ -469,11 +476,15 @@ io.on('connection', (socket) => {
     }
 
     const playerName = playerNameFrom(payload, socket);
-    const existing = findOpenRoom(gameType);
+    const stake =
+      typeof payload.stake === 'string' && payload.stake.trim()
+        ? payload.stake.trim().toLowerCase()
+        : 'standard';
+    const existing = findOpenRoom(gameType, stake);
     const created = !existing;
     const room = existing
       ? joinMatchRoom(socket, existing, playerName)
-      : createMatchRoom(socket, gameType, playerName);
+      : createMatchRoom(socket, gameType, playerName, stake);
 
     onHumanJoinedRoom(room, applyEngineResult);
 
@@ -718,6 +729,26 @@ io.on('connection', (socket) => {
 
   socket.on('game:roll', (payload = {}, ack) => {
     dispatchGameAction(socket, 'roll', payload, ack);
+  });
+
+  socket.on('game:move', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'move', payload, ack);
+  });
+
+  socket.on('game:fold', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'fold', payload, ack);
+  });
+
+  socket.on('game:check', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'check', payload, ack);
+  });
+
+  socket.on('game:call', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'call', payload, ack);
+  });
+
+  socket.on('game:raise', (payload = {}, ack) => {
+    dispatchGameAction(socket, 'raise', payload, ack);
   });
 
   socket.on('disconnect', () => {

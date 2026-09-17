@@ -1,0 +1,242 @@
+.ludo-stage-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at 50% 30%, #1a2438 0%, #0b1020 60%, #070b14 100%);
+}
+
+.ludo-table-wrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr) minmax(120px, 180px);
+  gap: 12px;
+  padding: 12px;
+  align-items: center;
+}
+
+.ludo-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ludo-player-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.ludo-player-card.is-turn {
+  border-color: rgba(251, 191, 36, 0.65);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.25), 0 0 20px rgba(251, 191, 36, 0.15);
+}
+
+.ludo-player-card strong {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.ludo-player-card span {
+  font-size: 0.72rem;
+  opacity: 0.7;
+  text-transform: capitalize;
+}
+
+.ludo-player-swatch {
+  width: 14px;
+  height: 36px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.ludo-board-frame {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.ludo-board {
+  --cell: min(5.6vmin, 36px);
+  width: calc(var(--cell) * 15);
+  height: calc(var(--cell) * 15);
+  display: grid;
+  grid-template-columns: repeat(15, var(--cell));
+  grid-template-rows: repeat(15, var(--cell));
+  border-radius: 16px;
+  overflow: hidden;
+  border: 4px solid #f8fafc;
+  box-shadow:
+    0 0 0 6px #1e293b,
+    0 24px 48px rgba(0, 0, 0, 0.45);
+  position: relative;
+  background: #0f172a;
+}
+
+.ludo-cell {
+  position: relative;
+  border: 0.5px solid rgba(15, 23, 42, 0.25);
+}
+
+.ludo-cell.path {
+  background: #f8fafc;
+}
+
+.ludo-cell.is-safe.path {
+  background: #ecfdf5;
+}
+
+.ludo-cell.is-home {
+  background: #fef9c3;
+}
+
+.ludo-cell.center {
+  background: #0f172a;
+}
+
+.ludo-cell.yard-red {
+  background: #fb7185;
+}
+
+.ludo-cell.yard-green {
+  background: #4ade80;
+}
+
+.ludo-cell.yard-yellow {
+  background: #facc15;
+}
+
+.ludo-cell.yard-blue {
+  background: #60a5fa;
+}
+
+.ludo-cell.empty {
+  background: #1e293b;
+}
+
+.ludo-star {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.55rem;
+  color: #059669;
+  pointer-events: none;
+}
+
+.ludo-token {
+  z-index: 5;
+  width: 72%;
+  height: 72%;
+  margin: auto;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  cursor: default;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+  padding: 0;
+}
+
+.ludo-token.is-movable {
+  cursor: pointer;
+  animation: ludo-pulse 1s ease-in-out infinite;
+  box-shadow: 0 0 0 3px #fbbf24, 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ludo-token:disabled {
+  opacity: 1;
+}
+
+@keyframes ludo-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+.ludo-controls-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #e2e8f0;
+}
+
+.ludo-dice {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fff, #e2e8f0);
+  color: #0f172a;
+  font-size: 2rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  border: 2px solid #cbd5e1;
+}
+
+.ludo-dice.is-spinning {
+  animation: ludo-dice-spin 0.45s linear infinite;
+}
+
+@keyframes ludo-dice-spin {
+  from {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(10deg) scale(1.05);
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.ludo-roll-btn {
+  min-width: 120px;
+}
+
+.ludo-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: rgba(226, 232, 240, 0.7);
+  text-align: center;
+}
+
+.ludo-winner {
+  margin: 0;
+  font-weight: 700;
+  color: #fde68a;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .ludo-table-wrap {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    overflow: auto;
+  }
+
+  .ludo-sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ludo-player-card {
+    flex: 1 1 140px;
+  }
+
+  .ludo-board {
+    --cell: min(6.2vw, 28px);
+  }
+}

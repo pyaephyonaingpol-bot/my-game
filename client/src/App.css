@@ -102,6 +102,62 @@
   padding: 7px 12px;
 }
 
+.lobby-kicker {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9aa6c8;
+}
+
+.lobby-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0 18px;
+}
+
+.lobby-filters,
+.lobby-stakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lobby-chip {
+  border: 1px solid #243056;
+  background: #12182b;
+  color: #c5cee6;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.lobby-chip.is-active {
+  background: rgba(212, 175, 55, 0.16);
+  border-color: rgba(212, 175, 55, 0.45);
+  color: #f5e6b8;
+}
+
+.game-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.game-tag {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #9aa6c8;
+  border: 1px solid #243056;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
 .history-btn,
 .mute-btn {
   flex-shrink: 0;
