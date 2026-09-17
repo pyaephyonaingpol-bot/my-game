@@ -65,8 +65,15 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const legalIds = useMemo(() => new Set(legalMoves.map((m) => m.tokenId)), [legalMoves]);
   const winnerId = ludo.winnerId;
   const myColor = ludo.colors?.[socketId];
-  const players = room.players || [];
+  const players = useMemo(() => {
+    const list = Array.isArray(room.players) ? [...room.players] : [];
+    list.sort((a, b) => Number(b.id === socketId) - Number(a.id === socketId));
+    return list;
+  }, [room.players, socketId]);
   const turnPlayer = players.find((p) => p.id === ludo.turnPlayerId);
+  const turnColor = ludo.colors?.[ludo.turnPlayerId] || myColor || 'red';
+  const canRoll =
+    isMyTurn && pendingRoll == null && !diceSpin && !(winnerId && ludo.rankings?.includes(socketId));
 
   // Turn timer resets whenever the active seat changes
   useEffect(() => {
@@ -208,12 +215,14 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
             {players.map((p) => {
               const color = ludo.colors?.[p.id] || 'red';
               const active = ludo.turnPlayerId === p.id;
+              const isMe = p.id === socketId;
               const finished = p.finishedTokens || 0;
               const initials = (p.name || '?').slice(0, 2).toUpperCase();
+              const showDice = isMe || active;
               return (
                 <div
                   key={p.id}
-                  className={`ludo-player-card color-${color} ${active ? 'is-turn' : ''}`}
+                  className={`ludo-player-card color-${color} ${active ? 'is-turn' : ''} ${isMe ? 'is-you' : ''}`}
                 >
                   <div
                     className="ludo-avatar"
@@ -227,7 +236,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                   <div className="ludo-player-meta">
                     <strong>
                       {p.name}
-                      {p.id === socketId ? ' (you)' : ''}
+                      {isMe ? ' (you)' : ''}
                     </strong>
                     <span>
                       {color} · {finished}/4 home
@@ -238,6 +247,26 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                       </div>
                     )}
                   </div>
+                  {showDice && (
+                    <button
+                      type="button"
+                      className={`ludo-player-dice ${active ? 'is-live' : ''} ${diceSpin && active ? 'is-rolling' : ''}`}
+                      disabled={!isMe || !canRoll}
+                      onClick={isMe ? handleRoll : undefined}
+                      aria-label={isMe && canRoll ? 'Roll dice' : `${p.name} dice`}
+                    >
+                      <DiceFace value={active ? displayRoll : isMe ? displayRoll : null} spinning={diceSpin && active} />
+                      {isMe && (
+                        <span className="ludo-player-dice-label">
+                          {pendingRoll != null && isMyTurn
+                            ? pendingRoll
+                            : canRoll
+                              ? 'Roll'
+                              : displayRoll || '—'}
+                        </span>
+                      )}
+                    </button>
+                  )}
                   {active && <span className="ludo-turn-badge">Turn</span>}
                 </div>
               );
@@ -246,7 +275,21 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
 
           <div className="ludo-board-frame">
             <div className="ludo-board-glow" aria-hidden="true" />
-            <div className="ludo-board" role="img" aria-label="Ludo board">
+            <div className="ludo-board-stack">
+              <div
+                className={`ludo-board-dice color-${turnColor} ${diceSpin ? 'is-rolling' : ''} ${isMyTurn ? 'is-mine' : ''}`}
+              >
+                <button
+                  type="button"
+                  className="ludo-board-dice-btn"
+                  disabled={!canRoll}
+                  onClick={handleRoll}
+                  aria-label={canRoll ? 'Roll dice' : 'Current dice'}
+                >
+                  <DiceFace value={displayRoll} spinning={diceSpin} />
+                </button>
+              </div>
+              <div className="ludo-board" role="img" aria-label="Ludo board">
               {Array.from({ length: GRID * GRID }, (_, i) => {
                 const r = Math.floor(i / GRID);
                 const c = i % GRID;
@@ -330,6 +373,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                 <div className={`ludo-capture-burst color-${captureBurst.color}`} key={captureBurst.id} />
               )}
             </div>
+            </div>
           </div>
 
           <div className="ludo-controls-panel">
@@ -337,32 +381,17 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
               {winnerId
                 ? `Winner · ${players.find((p) => p.id === winnerId)?.name || 'Player'}`
                 : isMyTurn
-                  ? 'Your turn'
+                  ? 'Your turn — roll beside you'
                   : `${turnPlayer?.name || 'Player'}'s turn`}
             </div>
 
-            <div className="ludo-timer-ring" style={{ '--pct': `${timerPct}%` }}>
-              <DiceFace value={displayRoll} spinning={diceSpin} />
-              <span className="ludo-timer-label">{turnLeft}s</span>
-            </div>
-
-            <button
-              type="button"
-              className="primary ludo-roll-btn"
-              disabled={
-                !isMyTurn ||
-                pendingRoll != null ||
-                diceSpin ||
-                Boolean(winnerId && ludo.rankings?.includes(socketId))
-              }
-              onClick={handleRoll}
-            >
-              {pendingRoll != null ? 'Pick a token' : isMyTurn ? 'Roll dice' : 'Waiting…'}
-            </button>
-
-            {pendingRoll != null && isMyTurn && (
-              <p className="ludo-hint">Tap a glowing token · move {pendingRoll}</p>
-            )}
+            <p className="ludo-hint">
+              {pendingRoll != null && isMyTurn
+                ? `Tap a glowing token · move ${pendingRoll}`
+                : canRoll
+                  ? 'Tap the dice next to your name'
+                  : `${turnLeft}s left`}
+            </p>
             {myColor && <p className="ludo-hint you-are">You are {myColor}</p>}
             {ludo.rankings?.length > 0 && (
               <ol className="ludo-rankings">
