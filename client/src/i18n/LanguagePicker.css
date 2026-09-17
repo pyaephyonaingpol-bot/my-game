@@ -1,0 +1,89 @@
+.lang-picker {
+  position: relative;
+  z-index: 30;
+}
+
+.lang-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 12px;
+  background: rgba(12, 18, 36, 0.72);
+  color: #f5e6b8;
+  cursor: pointer;
+}
+
+.lang-picker-btn:hover,
+.lang-picker.is-open .lang-picker-btn {
+  background: rgba(212, 175, 55, 0.16);
+  border-color: rgba(212, 175, 55, 0.55);
+}
+
+.lang-picker-name,
+.lang-picker-code {
+  font-size: 0.82rem;
+  font-weight: 700;
+  max-width: 9.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lang-picker-code {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lang-picker-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  width: min(280px, 78vw);
+  max-height: min(70vh, 420px);
+  overflow: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  background: rgba(10, 14, 28, 0.98);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+}
+
+.lang-picker-menu button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #eef2ff;
+  cursor: pointer;
+  text-align: start;
+}
+
+.lang-picker-menu button:hover,
+.lang-picker-menu button.is-active {
+  background: rgba(212, 175, 55, 0.14);
+}
+
+.lang-native {
+  font-weight: 700;
+}
+
+.lang-name {
+  color: #9aa6c8;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .site-header .lang-picker-name {
+    display: none;
+  }
+}

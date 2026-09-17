@@ -6,23 +6,26 @@ import {
   enableGuestPlay,
   readAgeGate,
 } from '../auth/ageGate';
+import { LanguagePicker } from '../i18n/LanguagePicker.jsx';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import { PATHS, navigate } from '../lib/nav';
 import { SiteLink } from '../lib/SiteLink.jsx';
-import { AGE_COPY, BRAND } from './siteContent';
+import { BRAND } from './siteContent';
 import './LoginPage.css';
 
-function GoogleButton({ busy, disabled, onClick, label }) {
+function GoogleButton({ busy, disabled, onClick, label, busyLabel }) {
   return (
     <button type="button" className="login-google" onClick={onClick} disabled={disabled || busy}>
       <span className="login-google-icon" aria-hidden="true">
         G
       </span>
-      {busy ? 'Redirecting…' : label}
+      {busy ? busyLabel : label}
     </button>
   );
 }
 
 function AgeConfirmCard({ displayName, isGuest, onConfirmed, onMinor }) {
+  const { t } = useI18n();
   const initial = useMemo(() => readAgeGate(), []);
   const [ageStatus, setAgeStatus] = useState(initial.status);
   const [isAdult, setIsAdult] = useState(initial.status === 'adult');
@@ -45,12 +48,12 @@ function AgeConfirmCard({ displayName, isGuest, onConfirmed, onMinor }) {
   if (ageStatus === 'minor') {
     return (
       <div className="login-blocked" role="alert">
-        <strong>{AGE_COPY.blockedTitle}</strong>
-        <p>{AGE_COPY.blocked}</p>
+        <strong>{t('blockedTitle')}</strong>
+        <p>{t('blockedBody')}</p>
         <div className="login-blocked-links">
-          <SiteLink to={PATHS.about}>About</SiteLink>
-          <SiteLink to={PATHS.faq}>FAQ</SiteLink>
-          <SiteLink to={PATHS.support}>Support</SiteLink>
+          <SiteLink to={PATHS.about}>{t('about')}</SiteLink>
+          <SiteLink to={PATHS.faq}>{t('faq')}</SiteLink>
+          <SiteLink to={PATHS.support}>{t('support')}</SiteLink>
         </div>
         <button
           type="button"
@@ -60,7 +63,7 @@ function AgeConfirmCard({ displayName, isGuest, onConfirmed, onMinor }) {
             setIsAdult(false);
           }}
         >
-          I am actually 18 or older
+          {t('actually18')}
         </button>
       </div>
     );
@@ -70,34 +73,35 @@ function AgeConfirmCard({ displayName, isGuest, onConfirmed, onMinor }) {
     <>
       {displayName ? (
         <p className="login-signed-as">
-          Signed in as <strong>{displayName}</strong>
+          {t('signedInAs')} <strong>{displayName}</strong>
         </p>
       ) : isGuest ? (
-        <p className="login-signed-as">Continuing as a guest</p>
+        <p className="login-signed-as">{t('continuingGuest')}</p>
       ) : null}
 
       <label className="login-check">
         <input type="checkbox" checked={isAdult} onChange={(e) => setIsAdult(e.target.checked)} />
-        <span>{AGE_COPY.adult}</span>
+        <span>{t('adultCheck')}</span>
       </label>
 
       <p className="login-muted">
-        By entering the tables you agree to the <SiteLink to={PATHS.terms}>Terms</SiteLink> and{' '}
-        <SiteLink to={PATHS.privacy}>Privacy Policy</SiteLink>.
+        {t('agreeLead')} <SiteLink to={PATHS.terms}>{t('terms')}</SiteLink> {t('andWord')}{' '}
+        <SiteLink to={PATHS.privacy}>{t('privacy')}</SiteLink>.
       </p>
 
       <button type="button" className="login-google" onClick={enterTables} disabled={!isAdult}>
-        Enter tables
+        {t('enterTables')}
       </button>
 
       <button type="button" className="login-underage" onClick={markMinor}>
-        {AGE_COPY.minor}
+        {t('under18')}
       </button>
     </>
   );
 }
 
 export function LoginPage({ loading = false, registered = false, onGateChange }) {
+  const { t } = useI18n();
   const { configured, busy, authError, signInWithGoogle, isSignedIn, displayName } = useAuth();
 
   useEffect(() => {
@@ -114,17 +118,20 @@ export function LoginPage({ loading = false, registered = false, onGateChange })
   if (loading) {
     return (
       <section className="login-card" aria-busy="true">
-        <p className="login-muted">Checking your session…</p>
+        <p className="login-muted">{t('checkingSession')}</p>
       </section>
     );
   }
 
   if (registered) {
     return (
-      <section className="login-hero" aria-label="Confirm age">
+      <section className="login-hero" aria-label={t('confirmAgeTitle')}>
+        <div className="login-hero-lang">
+          <LanguagePicker />
+        </div>
         <p className="login-kicker">{BRAND}</p>
-        <h1>{AGE_COPY.headline}</h1>
-        <p className="login-lead">{AGE_COPY.afterSignup}</p>
+        <h1>{t('confirmAgeTitle')}</h1>
+        <p className="login-lead">{t('confirmAgeLead')}</p>
         <div className="login-card">
           <AgeConfirmCard
             displayName={displayName}
@@ -138,10 +145,13 @@ export function LoginPage({ loading = false, registered = false, onGateChange })
   }
 
   return (
-    <section className="login-hero" aria-label="Sign in">
+    <section className="login-hero" aria-label={t('signIn')}>
+      <div className="login-hero-lang">
+        <LanguagePicker />
+      </div>
       <p className="login-kicker">{BRAND}</p>
-      <h1>Sign in to sit at a table</h1>
-      <p className="login-lead">{AGE_COPY.body}</p>
+      <h1>{t('signInTitle')}</h1>
+      <p className="login-lead">{t('signInLead')}</p>
 
       <div className="login-card">
         {configured ? (
@@ -150,15 +160,16 @@ export function LoginPage({ loading = false, registered = false, onGateChange })
               busy={busy}
               disabled={!configured}
               onClick={() => signInWithGoogle()}
-              label="Continue with Google"
+              label={t('continueGoogle')}
+              busyLabel={t('redirecting')}
             />
-            <p className="login-muted">You will confirm you are 18 or older after you sign in.</p>
+            <p className="login-muted">{t('afterGoogleAge')}</p>
           </>
         ) : (
           <>
-            <p className="login-muted">Continue as a guest for demo play. You will confirm you are 18 or older next.</p>
+            <p className="login-muted">{t('guestHint')}</p>
             <button type="button" className="login-guest" onClick={enterGuest}>
-              Continue as guest
+              {t('continueGuest')}
             </button>
           </>
         )}

@@ -4,13 +4,16 @@ import './index.css'
 import { AppShell } from './AppShell.jsx'
 import { ErrorBoundary } from './components/ErrorBoundary.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
+import { I18nProvider } from './i18n/I18nContext.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
-      <AuthProvider>
-        <AppShell />
-      </AuthProvider>
+      <I18nProvider>
+        <AuthProvider>
+          <AppShell />
+        </AuthProvider>
+      </I18nProvider>
     </ErrorBoundary>
   </StrictMode>,
 )
