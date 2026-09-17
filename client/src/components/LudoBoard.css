@@ -267,10 +267,17 @@
 }
 
 .ludo-yard-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.35);
   border: 2px solid rgba(255, 255, 255, 0.55);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.ludo-yard-dot.has-token {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .ludo-yard-seat {
@@ -450,6 +457,36 @@
   z-index: 14;
   pointer-events: none;
   transition: left 85ms linear, top 85ms linear;
+}
+
+.ludo-token.in-yard {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: 86%;
+  height: 86%;
+  transform: none;
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.ludo-token.in-yard.is-movable {
+  animation: ludo-token-glow-yard 1s ease-in-out infinite;
+}
+
+.ludo-token.in-yard.is-selected {
+  animation: none;
+  transform: scale(1.08);
+}
+
+@keyframes ludo-token-glow-yard {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
 }
 
 @keyframes ludo-token-glow {

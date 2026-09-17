@@ -53,6 +53,36 @@ function DiceFace({ value, spinning }) {
   );
 }
 
+function TokenPiece({
+  token,
+  movable,
+  selected,
+  sliding,
+  inYard,
+  style,
+  onClick,
+  onPointerUp,
+}) {
+  return (
+    <button
+      type="button"
+      className={`ludo-token color-${token.color} ${inYard ? 'in-yard' : ''} ${movable ? 'is-movable' : ''} ${
+        selected ? 'is-selected' : ''
+      } ${sliding ? 'is-sliding' : ''}`}
+      style={style}
+      aria-disabled={!movable}
+      onClick={onClick}
+      onPointerUp={onPointerUp}
+      aria-label={`${token.color} token ${token.index + 1}${movable ? ', can move' : ''}`}
+    >
+      <span className="ludo-token-hit" aria-hidden="true" />
+      <span className="ludo-token-core">
+        <span className="ludo-token-num">{token.index + 1}</span>
+      </span>
+    </button>
+  );
+}
+
 /**
  * Online Ludo table — full board visible, pick any legal token, dice pops on your turn.
  */
@@ -81,7 +111,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const turnColor = ludo.colors?.[ludo.turnPlayerId] || myColor || 'red';
   const canRoll =
     isMyTurn && pendingRoll == null && !diceSpin && !(winnerId && ludo.rankings?.includes(socketId));
-  const showDicePop = Boolean((canRoll || diceSpin) && !winnerId);
+  const showDicePop = Boolean((canRoll || (diceSpin && isMyTurn)) && !winnerId);
 
   useEffect(() => {
     setTurnLeft(TURN_SECONDS);
@@ -101,6 +131,10 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
 
   useEffect(() => {
     const onRolled = (payload = {}) => {
+      if (payload.playerId && payload.playerId !== socketId) {
+        setDisplayRoll(payload.roll);
+        return;
+      }
       setDiceSpin(true);
       unlockAudio();
       fx.tap();
@@ -181,7 +215,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
       socket.off('game:ludoRolled', onRolled);
       socket.off('game:ludoMoved', onMoved);
     };
-  }, [ludo.colors]);
+  }, [ludo.colors, socketId]);
 
   useEffect(() => {
     if (ludo.lastRoll != null && !diceSpin) setDisplayRoll(ludo.lastRoll);
@@ -340,9 +374,29 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
               return (
                 <div key={color} className={`ludo-yard-pad yard-${color}`} aria-hidden={!p}>
                   <div className="ludo-yard-inner">
-                    {[0, 1, 2, 3].map((n) => (
-                      <span key={n} className="ludo-yard-dot" />
-                    ))}
+                    {[0, 1, 2, 3].map((n) => {
+                      const tok = tokens.find(
+                        (t) => t.color === color && t.index === n && t.zone === 'yard' && !animOverrides[t.id],
+                      );
+                      return (
+                        <span key={n} className={`ludo-yard-dot ${tok ? 'has-token' : ''}`}>
+                          {tok && (
+                            <TokenPiece
+                              token={tok}
+                              inYard
+                              movable={legalIds.has(tok.id)}
+                              selected={selectedId === tok.id}
+                              style={{
+                                '--token': COLOR_HEX[tok.color],
+                                '--token-soft': COLOR_SOFT[tok.color],
+                              }}
+                              onClick={() => handleTokenMouseClick(tok)}
+                              onPointerUp={(e) => handleTokenPointer(e, tok)}
+                            />
+                          )}
+                        </span>
+                      );
+                    })}
                   </div>
                   {p && (
                     <div
@@ -395,22 +449,26 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
             )}
 
             {tokens.map((t) => {
+              const inYard = t.zone === 'yard' && !animOverrides[t.id];
+              if (inYard) return null;
               if (!t.pos && !animOverrides[t.id]) return null;
               const movable = legalIds.has(t.id);
               const override = animOverrides[t.id];
-              const base = override || cellToPercent({
-                r: t.pos.r + (override ? 0 : t.off.dr),
-                c: t.pos.c + (override ? 0 : t.off.dc),
-              });
+              const base =
+                override ||
+                cellToPercent({
+                  r: t.pos.r + (override ? 0 : t.off.dr),
+                  c: t.pos.c + (override ? 0 : t.off.dc),
+                });
               if (!base) return null;
               const selected = selectedId === t.id;
               return (
-                <button
+                <TokenPiece
                   key={t.id}
-                  type="button"
-                  className={`ludo-token color-${t.color} ${movable ? 'is-movable' : ''} ${
-                    selected ? 'is-selected' : ''
-                  } ${override ? 'is-sliding' : ''}`}
+                  token={t}
+                  movable={movable}
+                  selected={selected}
+                  sliding={Boolean(override)}
                   style={{
                     left: base.left,
                     top: base.top,
@@ -418,16 +476,9 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                     '--token-soft': COLOR_SOFT[t.color],
                     zIndex: override ? 14 : selected ? 16 : movable ? 12 : 8,
                   }}
-                  aria-disabled={!movable}
                   onClick={() => handleTokenMouseClick(t)}
                   onPointerUp={(e) => handleTokenPointer(e, t)}
-                  aria-label={`${t.color} token ${t.index + 1}${movable ? ', can move' : ''}`}
-                >
-                  <span className="ludo-token-hit" aria-hidden="true" />
-                  <span className="ludo-token-core">
-                    <span className="ludo-token-num">{t.index + 1}</span>
-                  </span>
-                </button>
+                />
               );
             })}
 
