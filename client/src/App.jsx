@@ -4,6 +4,9 @@ import { GameTable } from './components/GameTable';
 import { PokerTable } from './components/PokerTable';
 import { LudoBoard } from './components/LudoBoard';
 import { GameHistory } from './components/GameHistory';
+import { AuthPanel } from './components/AuthPanel';
+import { useAuth } from './auth/AuthContext';
+import { upsertRoomSession, clearRoomSession } from './lib/profile';
 import { fx, isMuted, toggleMuted, unlockAudio } from './fx';
 import './App.css';
 
@@ -88,6 +91,18 @@ function sameHistoryRound(a, b) {
 }
 
 function App() {
+  const {
+    user,
+    profile,
+    displayName: authDisplayName,
+    isSignedIn,
+    pushHistory,
+    pushBalance,
+  } = useAuth();
+  const authUserId = user?.id || null;
+  const authUserIdRef = useRef(authUserId);
+  authUserIdRef.current = authUserId;
+
   const [connected, setConnected] = useState(socket.connected);
   const [currentRoom, setCurrentRoom] = useState(null);
   const [playerName, setPlayerName] = useState(() => localStorage.getItem('playerName') || '');
@@ -105,14 +120,61 @@ function App() {
   const pendingActionRef = useRef(null);
   const lastEmitRef = useRef(null);
   const lastShowdownSig = useRef('');
+  const historySyncedRef = useRef(false);
+  const pushHistoryRef = useRef(pushHistory);
+  pushHistoryRef.current = pushHistory;
+  const pushBalanceRef = useRef(pushBalance);
+  pushBalanceRef.current = pushBalance;
+  const lastSyncedBalanceRef = useRef(null);
+
+  // Prefer Google profile name once signed in (keeps seats consistent across games).
+  useEffect(() => {
+    if (!isSignedIn || !authDisplayName) return;
+    setPlayerName((prev) => {
+      if (prev && prev === authDisplayName) return prev;
+      if (!prev || prev === localStorage.getItem('playerName')) return authDisplayName;
+      return authDisplayName;
+    });
+  }, [isSignedIn, authDisplayName]);
+
+  // Hydrate local history from Supabase profile once per sign-in.
+  useEffect(() => {
+    if (!isSignedIn || !profile) return;
+    if (historySyncedRef.current) return;
+    historySyncedRef.current = true;
+    const remote = Array.isArray(profile.history) ? profile.history : [];
+    if (remote.length) {
+      setHistory((prev) => {
+        if (prev.length >= remote.length) return prev;
+        const roomId = readRoomSession()?.roomId;
+        writeHistory(roomId, remote);
+        return remote;
+      });
+    }
+  }, [isSignedIn, profile]);
+
+  useEffect(() => {
+    if (!isSignedIn) historySyncedRef.current = false;
+  }, [isSignedIn]);
 
   useEffect(() => {
     const persistRoomSession = (room) => {
-      writeRoomSession({
+      const name = playerName.trim() || localStorage.getItem('playerName') || '';
+      const session = {
         roomId: room.id,
-        playerName: playerName.trim() || localStorage.getItem('playerName') || '',
+        playerName: name,
         gameType: room.gameType || '',
-      });
+        userId: authUserIdRef.current || undefined,
+      };
+      writeRoomSession(session);
+      if (authUserIdRef.current) {
+        upsertRoomSession({
+          userId: authUserIdRef.current,
+          roomId: room.id,
+          gameType: room.gameType || '',
+          playerName: name,
+        }).catch(() => {});
+      }
     };
 
     const tryRejoin = () => {
@@ -164,6 +226,9 @@ function App() {
       setRejoining(false);
       writeRoomSession(null);
       pendingActionRef.current = null;
+      if (authUserIdRef.current) {
+        clearRoomSession(authUserIdRef.current).catch(() => {});
+      }
     };
     const onState = (room) => {
       setCurrentRoom(room);
@@ -237,6 +302,7 @@ function App() {
         if (prev.some((p) => sameHistoryRound(p, entry))) return prev;
         const next = [entry, ...prev].slice(0, 40);
         writeHistory(roomId, next);
+        pushHistoryRef.current?.(next)?.catch?.(() => {});
         return next;
       });
     };
@@ -321,9 +387,22 @@ function App() {
       if (prev.some((p) => sameHistoryRound(p, entry))) return prev;
       const next = [entry, ...prev].slice(0, 40);
       writeHistory(currentRoom.id, next);
+      pushHistoryRef.current?.(next)?.catch?.(() => {});
       return next;
     });
   }, [currentRoom]);
+
+  // Keep chip balance on the profile when the local seat stack changes (Poker / SKM).
+  useEffect(() => {
+    if (!isSignedIn || !currentRoom) return;
+    const me = currentRoom.players?.find((p) => p.id === socket.id);
+    const stack = me?.chips ?? me?.stack ?? me?.balance;
+    const n = Number(stack);
+    if (!Number.isFinite(n)) return;
+    if (lastSyncedBalanceRef.current === n) return;
+    lastSyncedBalanceRef.current = n;
+    pushBalanceRef.current?.(n)?.catch?.(() => {});
+  }, [isSignedIn, currentRoom]);
 
   const emitGame = (event, payload = {}) => {
     setError('');
@@ -399,6 +478,9 @@ function App() {
     setError('');
     writeRoomSession(null);
     pendingActionRef.current = null;
+    if (authUserIdRef.current) {
+      clearRoomSession(authUserIdRef.current).catch(() => {});
+    }
     socket.emit('room:leave');
   };
 
@@ -456,9 +538,13 @@ function App() {
                 onChange={(e) => setPlayerName(e.target.value)}
                 placeholder="Your name"
                 maxLength={24}
+                readOnly={isSignedIn}
+                title={isSignedIn ? 'Synced from your Google account' : undefined}
               />
             </label>
           </header>
+
+          <AuthPanel />
 
           {error && <p className="error">{error}</p>}
 
