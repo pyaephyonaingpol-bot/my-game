@@ -7,6 +7,12 @@ import { GameHistory } from './components/GameHistory';
 import { AuthPanel } from './components/AuthPanel';
 import { useAuth } from './auth/AuthContext';
 import { upsertRoomSession, clearRoomSession } from './lib/profile';
+import {
+  subscribeRoomSession,
+  joinRoomPresence,
+  heartbeatRoomSession,
+  resolveRejoinTarget,
+} from './lib/roomRealtime';
 import { fx, isMuted, toggleMuted, unlockAudio } from './fx';
 import './App.css';
 
@@ -157,6 +163,54 @@ function App() {
     if (!isSignedIn) historySyncedRef.current = false;
   }, [isSignedIn]);
 
+  // Realtime: watch own room_sessions row so another tab / device can restore the seat.
+  useEffect(() => {
+    if (!authUserId) return undefined;
+    return subscribeRoomSession(authUserId, (row) => {
+      if (!row?.room_id) return;
+      const local = readRoomSession();
+      if (local?.roomId === row.room_id) return;
+      if (local?.roomId && local.roomId !== row.room_id) return; // local active room wins
+      writeRoomSession({
+        roomId: row.room_id,
+        playerName: row.player_name || playerName.trim(),
+        gameType: row.game_type || '',
+        userId: authUserId,
+      });
+      if (!socket.connected) return;
+      setRejoining(true);
+      socket.emit('room:rejoin', {
+        roomId: row.room_id,
+        playerName: row.player_name || playerName.trim(),
+      });
+    });
+  }, [authUserId, playerName]);
+
+  // Presence channel + heartbeat while seated at a table.
+  useEffect(() => {
+    if (!currentRoom?.id || !authUserId) return undefined;
+    const presence = joinRoomPresence({
+      roomId: currentRoom.id,
+      userId: authUserId,
+      playerName: playerName.trim(),
+      gameType: currentRoom.gameType || '',
+    });
+    const beat = () => {
+      heartbeatRoomSession({
+        userId: authUserId,
+        roomId: currentRoom.id,
+        gameType: currentRoom.gameType || '',
+        playerName: playerName.trim(),
+      }).catch(() => {});
+    };
+    beat();
+    const timer = setInterval(beat, 25_000);
+    return () => {
+      clearInterval(timer);
+      presence.leave();
+    };
+  }, [currentRoom?.id, currentRoom?.gameType, authUserId, playerName]);
+
   useEffect(() => {
     const persistRoomSession = (room) => {
       const name = playerName.trim() || localStorage.getItem('playerName') || '';
@@ -178,16 +232,39 @@ function App() {
     };
 
     const tryRejoin = () => {
-      const session = readRoomSession();
-      if (!session?.roomId) {
-        setRejoining(false);
-        return;
-      }
-      setRejoining(true);
-      socket.emit('room:rejoin', {
-        roomId: session.roomId,
-        playerName: session.playerName || playerName.trim(),
-      });
+      const local = readRoomSession();
+      setRejoining(Boolean(local?.roomId) || Boolean(authUserIdRef.current));
+      resolveRejoinTarget(local, authUserIdRef.current)
+        .then((target) => {
+          if (!target?.roomId) {
+            setRejoining(false);
+            return;
+          }
+          if (!local?.roomId) {
+            writeRoomSession({
+              roomId: target.roomId,
+              playerName: target.playerName || playerName.trim(),
+              gameType: target.gameType || '',
+              userId: authUserIdRef.current || undefined,
+            });
+          }
+          setRejoining(true);
+          socket.emit('room:rejoin', {
+            roomId: target.roomId,
+            playerName: target.playerName || playerName.trim(),
+          });
+        })
+        .catch(() => {
+          if (!local?.roomId) {
+            setRejoining(false);
+            return;
+          }
+          setRejoining(true);
+          socket.emit('room:rejoin', {
+            roomId: local.roomId,
+            playerName: local.playerName || playerName.trim(),
+          });
+        });
     };
 
     const flushPendingAction = () => {
@@ -243,19 +320,42 @@ function App() {
 
       // Soft-recover membership instead of kicking the player to lobby mid-hand.
       if (recoverable || /not in a room/i.test(msg)) {
-        const session = readRoomSession();
-        if (session?.roomId) {
-          if (lastEmitRef.current && !pendingActionRef.current) {
-            pendingActionRef.current = lastEmitRef.current;
-          }
-          setRejoining(true);
-          setError('Reconnecting to your table…');
-          socket.emit('room:rejoin', {
-            roomId: session.roomId,
-            playerName: session.playerName || playerName.trim(),
-          });
-          return;
+        if (lastEmitRef.current && !pendingActionRef.current) {
+          pendingActionRef.current = lastEmitRef.current;
         }
+        setRejoining(true);
+        setError('Reconnecting to your table…');
+        resolveRejoinTarget(readRoomSession(), authUserIdRef.current)
+          .then((target) => {
+            if (!target?.roomId) {
+              setRejoining(false);
+              setError(msg);
+              return;
+            }
+            writeRoomSession({
+              roomId: target.roomId,
+              playerName: target.playerName || playerName.trim(),
+              gameType: target.gameType || '',
+              userId: authUserIdRef.current || undefined,
+            });
+            socket.emit('room:rejoin', {
+              roomId: target.roomId,
+              playerName: target.playerName || playerName.trim(),
+            });
+          })
+          .catch(() => {
+            const session = readRoomSession();
+            if (!session?.roomId) {
+              setRejoining(false);
+              setError(msg);
+              return;
+            }
+            socket.emit('room:rejoin', {
+              roomId: session.roomId,
+              playerName: session.playerName || playerName.trim(),
+            });
+          });
+        return;
       }
 
       setRejoining(false);
