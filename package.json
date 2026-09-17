@@ -10,12 +10,19 @@
     "start": "node server.js",
     "client": "npm run dev --prefix client",
     "build": "npm run build --prefix client",
-    "test": "node games/shanKoeMeeHands.test.js && node games/shanKoeMee.integration.test.js && node games/multiGame.test.js && node games/ludo.test.js && node client/src/auth/auth.smoke.test.js && node client/src/lib/roomRealtime.smoke.test.js && node client/src/components/ludoBoardLayout.smoke.test.js && node client/src/components/peekUtils.smoke.test.js && node client/src/components/cardUtils.smoke.test.js"
+    "wallet:seed": "node wallet/generateMasterSeed.mjs",
+    "test": "node games/shanKoeMeeHands.test.js && node games/shanKoeMee.integration.test.js && node games/multiGame.test.js && node games/ludo.test.js && node client/src/auth/auth.smoke.test.js && node client/src/lib/roomRealtime.smoke.test.js && node client/src/components/ludoBoardLayout.smoke.test.js && node client/src/components/peekUtils.smoke.test.js && node wallet/hdWallet.test.mjs && node wallet/service.test.mjs && node client/src/lib/tronWallet.smoke.test.js && node client/src/components/cardUtils.smoke.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@noble/secp256k1": "^3.2.0",
+    "@scure/base": "^2.4.0",
+    "@scure/bip32": "^2.4.0",
+    "@scure/bip39": "^2.4.0",
+    "@supabase/supabase-js": "^2.116.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "socket.io": "^4.8.1"
