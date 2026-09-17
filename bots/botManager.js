@@ -100,11 +100,28 @@ function scheduleBotActions(room, applyEngineResult) {
 
   if (room.gameType === 'Ludo') {
     const turnId = room.game?.turnPlayerId;
-    if (turnId && isBot(turnId) && !room.game?.winnerId) {
-      scheduleBotAction(room, () => {
-        dispatchBotAction(room, turnId, 'roll', {}, applyEngineResult);
-      }, 1200);
+    if (!turnId || !isBot(turnId) || room.game?.winnerId === turnId) return;
+
+    if (room.game.pendingRoll != null) {
+      const color = room.game.colors[turnId];
+      const tokens = room.game.tokensByPlayer.get(turnId) || [];
+      const { legalMoves } = require('../games/ludoPaths');
+      const moves = legalMoves(tokens, color, room.game.pendingRoll);
+      if (!moves.length) return;
+      const pick = moves[Math.floor(Math.random() * moves.length)];
+      scheduleBotAction(
+        room,
+        () => dispatchBotAction(room, turnId, 'move', { tokenId: pick.tokenId }, applyEngineResult),
+        900,
+      );
+      return;
     }
+
+    scheduleBotAction(
+      room,
+      () => dispatchBotAction(room, turnId, 'roll', {}, applyEngineResult),
+      1100,
+    );
     return;
   }
 
@@ -113,13 +130,47 @@ function scheduleBotActions(room, applyEngineResult) {
 
   const phase = room.game?.phase;
   const isSkm = room.gameType === 'Shan Koe Mee' || rules.allowsHit;
+  const isHoldem = Boolean(rules.holdem) || room.gameType === 'Poker';
 
   if (phase === 'waiting') {
-    if (room.dealerId && isBot(room.dealerId) && room.players.size >= 2) {
+    const starter = room.game?.buttonId || room.dealerId;
+    if (starter && isBot(starter) && room.players.size >= 2) {
       scheduleBotAction(room, () => {
-        dispatchBotAction(room, room.dealerId, 'startRound', {}, applyEngineResult);
+        dispatchBotAction(room, starter, 'startRound', {}, applyEngineResult);
       }, 1500);
     }
+    return;
+  }
+
+  // Texas Hold'em street actions
+  if (isHoldem && ['preflop', 'flop', 'turn', 'river'].includes(phase)) {
+    const toAct = room.game.toAct;
+    if (!toAct || !isBot(toAct)) return;
+
+    scheduleBotAction(
+      room,
+      () => {
+        if (room.game.toAct !== toAct) return;
+        const street = room.game.streetBetCents || 0;
+        const committed = room.game.committed.get(toAct) || 0;
+        const toCall = Math.max(0, street - committed);
+        const roll = Math.random();
+        if (toCall === 0) {
+          if (roll < 0.2) {
+            dispatchBotAction(room, toAct, 'raise', { amount: 10 }, applyEngineResult);
+          } else {
+            dispatchBotAction(room, toAct, 'check', {}, applyEngineResult);
+          }
+        } else if (roll < 0.12) {
+          dispatchBotAction(room, toAct, 'fold', {}, applyEngineResult);
+        } else if (roll < 0.28) {
+          dispatchBotAction(room, toAct, 'raise', { amount: 10 }, applyEngineResult);
+        } else {
+          dispatchBotAction(room, toAct, 'call', {}, applyEngineResult);
+        }
+      },
+      900,
+    );
     return;
   }
 
@@ -136,11 +187,9 @@ function scheduleBotActions(room, applyEngineResult) {
       if (cards.length !== 2) continue;
 
       const points = shanKoeMeePoints(cards);
-      // Manual decisions for everyone including 8/9 — bots Stay on 7–9, Hit on 0–4.
       let action = 'stay';
       if (points <= 4) action = 'hit';
       else if (points >= 7) action = 'stay';
-      else action = 'stay';
 
       scheduleBotAction(
         room,
@@ -152,13 +201,12 @@ function scheduleBotActions(room, applyEngineResult) {
     return;
   }
 
-  if (phase === 'dealt' || phase === 'ready') {
+  if (!isHoldem && (phase === 'dealt' || phase === 'ready')) {
     let delay = 600;
     const versusBank = Boolean(rules.versusBank) || room.gameType === 'Shan Koe Mee';
 
     for (const [playerId, player] of room.players) {
       if (!isBot(playerId)) continue;
-      // Bank does not wager against itself.
       if (versusBank && playerId === room.dealerId) continue;
       const betCents = room.bets.get(playerId) || 0;
       if (betCents > 0) continue;

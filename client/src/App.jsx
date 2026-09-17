@@ -1,18 +1,41 @@
 import { useEffect, useRef, useState } from 'react';
 import { socket, SOCKET_URL } from './socket';
 import { GameTable } from './components/GameTable';
+import { PokerTable } from './components/PokerTable';
+import { LudoBoard } from './components/LudoBoard';
 import { GameHistory } from './components/GameHistory';
 import { fx, isMuted, toggleMuted, unlockAudio } from './fx';
 import './App.css';
 
 const GAME_TYPES = ['Shan Koe Mee', 'Koe Mee', 'Poker', 'Ludo'];
 const ROOM_SESSION_KEY = 'roomSession';
+const STAKE_OPTIONS = [
+  { id: 'casual', label: 'Casual', hint: 'Friendly tables' },
+  { id: 'standard', label: 'Standard', hint: 'Regular stakes' },
+  { id: 'high', label: 'High', hint: 'Bigger action' },
+];
 
 const GAME_META = {
-  'Shan Koe Mee': { emoji: '🀄', hint: 'vs Bank · Natural 8/9 · Suit ♠>♥>♦>♣ · Tap cards to squeeze' },
-  'Koe Mee': { emoji: '🎴', hint: '3-card showdown — 9 is highest' },
-  Poker: { emoji: '♠', hint: '5-card poker · 5 seats' },
-  Ludo: { emoji: '🎲', hint: 'Race to home with 2–4 players' },
+  'Shan Koe Mee': {
+    emoji: '🀄',
+    hint: 'vs Bank · Natural 8/9 · Suit ♠>♥>♦>♣ · Squeeze to peek',
+    tag: 'Cards',
+  },
+  'Koe Mee': {
+    emoji: '🎴',
+    hint: '3-card showdown — 9 is highest',
+    tag: 'Cards',
+  },
+  Poker: {
+    emoji: '♠',
+    hint: 'Texas Hold\'em · Fold / Check / Call / Raise · 5 seats',
+    tag: 'Cards',
+  },
+  Ludo: {
+    emoji: '🎲',
+    hint: 'Classic board · Capture · Safe zones · Race home',
+    tag: 'Board',
+  },
 };
 
 function readRoomSession() {
@@ -74,6 +97,11 @@ function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState(() => readHistory(readRoomSession()?.roomId));
   const [muted, setMutedState] = useState(() => isMuted());
+  const [stake, setStake] = useState(() => localStorage.getItem('lobbyStake') || 'standard');
+  const [lobbyFilter, setLobbyFilter] = useState('all');
+  const [openRooms, setOpenRooms] = useState([]);
+  const [createGameType, setCreateGameType] = useState('Shan Koe Mee');
+  const [createRoomName, setCreateRoomName] = useState('');
   const pendingActionRef = useRef(null);
   const lastEmitRef = useRef(null);
   const lastShowdownSig = useRef('');
@@ -110,6 +138,7 @@ function App() {
     const onConnect = () => {
       setConnected(true);
       tryRejoin();
+      socket.emit('rooms:list');
     };
     const onDisconnect = () => setConnected(false);
     const onCreated = ({ room }) => {
@@ -212,6 +241,10 @@ function App() {
       });
     };
 
+    const onRoomsUpdate = (rooms) => {
+      setOpenRooms(Array.isArray(rooms) ? rooms : []);
+    };
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:created', onCreated);
@@ -221,11 +254,13 @@ function App() {
     socket.on('room:state', onState);
     socket.on('room:error', onError);
     socket.on('game:roundResult', onRoundResult);
+    socket.on('rooms:update', onRoomsUpdate);
 
     if (!socket.connected) {
       socket.connect();
     } else {
       tryRejoin();
+      socket.emit('rooms:list');
     }
 
     return () => {
@@ -238,6 +273,7 @@ function App() {
       socket.off('room:state', onState);
       socket.off('room:error', onError);
       socket.off('game:roundResult', onRoundResult);
+      socket.off('rooms:update', onRoomsUpdate);
     };
   }, []);
 
@@ -319,7 +355,43 @@ function App() {
     setError('');
     unlockAudio();
     setMatchingGame(gameType);
-    socket.emit('match:quickJoin', { gameType, playerName: playerName.trim() });
+    try {
+      localStorage.setItem('lobbyStake', stake);
+    } catch {
+      /* ignore */
+    }
+    socket.emit('match:quickJoin', {
+      gameType,
+      playerName: playerName.trim(),
+      stake,
+    });
+  };
+
+  const joinRoomById = (roomId) => {
+    if (!socket || currentRoom || matchingGame || !roomId) return;
+    setError('');
+    unlockAudio();
+    setMatchingGame('joining');
+    socket.emit('room:join', { roomId, playerName: playerName.trim() });
+  };
+
+  const createNamedRoom = (e) => {
+    e?.preventDefault?.();
+    if (!socket || currentRoom || matchingGame) return;
+    setError('');
+    unlockAudio();
+    const name =
+      createRoomName.trim() ||
+      `${createGameType} ${stake} ${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    setMatchingGame(createGameType);
+    const maxPlayers = createGameType === 'Ludo' ? 4 : 5;
+    socket.emit('room:create', {
+      roomName: name,
+      gameType: createGameType,
+      maxPlayers,
+      playerName: playerName.trim(),
+      stake,
+    });
   };
 
   const leaveRoom = () => {
@@ -337,6 +409,11 @@ function App() {
   const stay = () => emitGame('game:stay');
   const forfeit = () => emitGame('game:forfeit');
   const rollDice = () => emitGame('game:roll');
+  const moveToken = (tokenId) => emitGame('game:move', { tokenId });
+  const pokerFold = () => emitGame('game:fold');
+  const pokerCheck = () => emitGame('game:check');
+  const pokerCall = () => emitGame('game:call');
+  const pokerRaise = (amount) => emitGame('game:raise', { amount });
 
   const onToggleMute = () => {
     const next = toggleMuted();
@@ -348,16 +425,25 @@ function App() {
   const isDealer = Boolean(rules.usesDealerRotation && currentRoom?.dealerId === socket.id);
   const roundPhase = currentRoom?.roundPhase || 'waiting';
   const cardsPerPlayer = rules.cardsPerPlayer || 0;
-  const isCardGame = rules.usesShowdown && cardsPerPlayer > 0;
+  const isHoldem = currentRoom?.gameType === 'Poker' || Boolean(rules.holdem);
+  const isSkmLike =
+    Boolean(rules.usesShowdown && cardsPerPlayer > 0) && !isHoldem && currentRoom?.gameType !== 'Poker';
+  const visibleGames =
+    lobbyFilter === 'all'
+      ? GAME_TYPES
+      : GAME_TYPES.filter((g) => GAME_META[g].tag.toLowerCase() === lobbyFilter);
 
   return (
     <div className={`app ${currentRoom ? 'app--in-room' : ''}`}>
       {!currentRoom && (
         <>
-          <header className="topbar">
+          <header className="topbar lobby-hero">
             <div>
+              <p className="lobby-kicker">Multiplayer tables</p>
               <h1>Game Platform</h1>
-              <p className="subtitle">Choose a game and we’ll seat you at an open table.</p>
+              <p className="subtitle">
+                Shan Koe Mee, Texas Hold&apos;em, and classic Ludo — one lobby, stable seats.
+              </p>
             </div>
             <div className={`status ${connected ? 'online' : ''}`}>
               <span className="dot" />
@@ -380,16 +466,47 @@ function App() {
             <p className="muted">Reconnecting to your table…</p>
           )}
 
-          <h2 className="section-title">Play now</h2>
+          <div className="lobby-toolbar">
+            <div className="lobby-filters">
+              {['all', 'cards', 'board'].map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`lobby-chip ${lobbyFilter === id ? 'is-active' : ''}`}
+                  onClick={() => setLobbyFilter(id)}
+                >
+                  {id === 'all' ? 'All games' : id === 'cards' ? 'Card tables' : 'Board games'}
+                </button>
+              ))}
+            </div>
+            <div className="lobby-stakes" role="group" aria-label="Stake level">
+              {STAKE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`lobby-chip ${stake === opt.id ? 'is-active' : ''}`}
+                  onClick={() => setStake(opt.id)}
+                  title={opt.hint}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <h2 className="section-title">Choose a table</h2>
           <div className="games">
-            {GAME_TYPES.map((game) => (
+            {visibleGames.map((game) => (
               <article
                 key={game}
-                className="game-card"
+                className={`game-card game-card--${game.toLowerCase().replace(/\s+/g, '-')}`}
                 onClick={() => quickJoin(game)}
               >
-                <div className="emoji">{GAME_META[game].emoji}</div>
-                <h3>{game}</h3>
+                <div className="game-card-top">
+                  <div className="emoji">{GAME_META[game].emoji}</div>
+                  <span className="game-tag">{GAME_META[game].tag}</span>
+                </div>
+                <h3>{game === 'Poker' ? "Texas Hold'em" : game}</h3>
                 <p>{GAME_META[game].hint}</p>
                 <button
                   type="button"
@@ -400,11 +517,86 @@ function App() {
                     quickJoin(game);
                   }}
                 >
-                  {matchingGame === game ? 'Finding table…' : 'Quick Join'}
+                  {matchingGame === game ? 'Finding table…' : `Quick Join · ${stake}`}
                 </button>
               </article>
             ))}
           </div>
+
+          <section className="lobby-rooms">
+            <div className="room-head">
+              <h2 className="section-title">Open rooms</h2>
+              <button
+                type="button"
+                className="ghost"
+                disabled={!connected}
+                onClick={() => socket.emit('rooms:list')}
+              >
+                Refresh
+              </button>
+            </div>
+            <div className="room-list">
+              {openRooms.length === 0 && (
+                <p className="empty">No open rooms yet — quick join or create one below.</p>
+              )}
+              {openRooms
+                .filter((r) => (lobbyFilter === 'all' ? true : visibleGames.includes(r.gameType)))
+                .filter((r) => !stake || (r.stake || 'standard') === stake)
+                .map((room) => {
+                  const full = room.playerCount >= room.maxPlayers;
+                  return (
+                    <div key={room.id} className="room-row">
+                      <div>
+                        <strong>{room.name}</strong>
+                        <span className="muted">
+                          {room.gameType === 'Poker' ? "Texas Hold'em" : room.gameType}
+                          {' · '}
+                          {room.stake || 'standard'}
+                        </span>
+                      </div>
+                      <span className={`occupancy ${full ? 'full' : ''}`}>{room.occupancy}</span>
+                      <button
+                        type="button"
+                        className="create"
+                        disabled={!connected || full || Boolean(matchingGame)}
+                        onClick={() => joinRoomById(room.id)}
+                      >
+                        {full ? 'Full' : matchingGame === 'joining' ? 'Joining…' : 'Join'}
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+
+            <h2 className="section-title">Create a room</h2>
+            <form className="create-form" onSubmit={createNamedRoom}>
+              <label>
+                Game
+                <select
+                  value={createGameType}
+                  onChange={(e) => setCreateGameType(e.target.value)}
+                >
+                  {GAME_TYPES.map((g) => (
+                    <option key={g} value={g}>
+                      {g === 'Poker' ? "Texas Hold'em" : g}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Room name
+                <input
+                  value={createRoomName}
+                  onChange={(e) => setCreateRoomName(e.target.value)}
+                  placeholder={`${createGameType} table`}
+                  maxLength={32}
+                />
+              </label>
+              <button type="submit" className="create" disabled={!connected || Boolean(matchingGame)}>
+                Create · {stake}
+              </button>
+            </form>
+          </section>
         </>
       )}
 
@@ -416,11 +608,14 @@ function App() {
                 <strong>{currentRoom.gameType}</strong>
                 <span className="muted">
                   {currentRoom.name} · {currentRoom.occupancy}/{currentRoom.tableSeats || 5}
+                  {currentRoom.stake ? ` · ${currentRoom.stake}` : ''}
                   {!connected && ' · Reconnecting…'}
-                  {isCardGame && roundPhase === 'dealt' && ' · In play'}
-                  {isCardGame && roundPhase === 'drawing' && ' · Hit or Stay'}
-                  {isCardGame && roundPhase === 'ready' && ' · Showdown'}
-                  {isCardGame && roundPhase === 'waiting' && ' · Waiting'}
+                  {isSkmLike && roundPhase === 'dealt' && ' · In play'}
+                  {isSkmLike && roundPhase === 'drawing' && ' · Hit or Stay'}
+                  {isSkmLike && roundPhase === 'ready' && ' · Showdown'}
+                  {isSkmLike && roundPhase === 'waiting' && ' · Waiting'}
+                  {isHoldem && roundPhase && roundPhase !== 'waiting' && ` · ${roundPhase}`}
+                  {currentRoom.gameType === 'Ludo' && currentRoom.ludo?.turnPlayerId === socket.id && ' · Your turn'}
                 </span>
               </div>
               <div className={`status compact ${connected ? 'online' : ''}`}>
@@ -429,7 +624,7 @@ function App() {
               </div>
             </div>
 
-            {(rules.usesDealerRotation || rules.usesCommission || rules.usesPot) && (
+            {(isSkmLike && (rules.usesDealerRotation || rules.usesCommission || rules.usesPot)) && (
               <div className="room-chrome-stats">
                 {rules.usesDealerRotation && (
                   <div className="stat compact">
@@ -477,6 +672,41 @@ function App() {
               </div>
             )}
 
+            {isHoldem && (
+              <div className="room-chrome-stats">
+                <div className="stat compact">
+                  <span>Pot</span>
+                  <strong>${Number(currentRoom.pot || 0).toFixed(0)}</strong>
+                </div>
+                <div className="stat compact">
+                  <span>Blinds</span>
+                  <strong>
+                    ${currentRoom.blinds?.small || 5}/{currentRoom.blinds?.big || 10}
+                  </strong>
+                </div>
+                <div className="stat compact">
+                  <span>Street</span>
+                  <strong>{(roundPhase || 'waiting').toUpperCase()}</strong>
+                </div>
+              </div>
+            )}
+
+            {currentRoom.gameType === 'Ludo' && (
+              <div className="room-chrome-stats">
+                <div className="stat compact">
+                  <span>Turn</span>
+                  <strong>
+                    {currentRoom.players?.find((p) => p.id === currentRoom.ludo?.turnPlayerId)?.name ||
+                      '—'}
+                  </strong>
+                </div>
+                <div className="stat compact">
+                  <span>Dice</span>
+                  <strong>{currentRoom.ludo?.lastRoll ?? '—'}</strong>
+                </div>
+              </div>
+            )}
+
             <button type="button" className="ghost history-btn" onClick={() => setHistoryOpen(true)}>
               History
             </button>
@@ -497,7 +727,19 @@ function App() {
           {rejoining && <p className="muted room-error">Restoring your seat…</p>}
 
           <div className="room-table-area">
-            {isCardGame && (
+            {isHoldem && (
+              <PokerTable
+                room={currentRoom}
+                socketId={socket.id}
+                onStartRound={startRound}
+                onFold={pokerFold}
+                onCheck={pokerCheck}
+                onCall={pokerCall}
+                onRaise={pokerRaise}
+              />
+            )}
+
+            {isSkmLike && (
               <GameTable
                 room={currentRoom}
                 socketId={socket.id}
@@ -512,37 +754,12 @@ function App() {
             )}
 
             {currentRoom.gameType === 'Ludo' && (
-              <div className="ludo-stage">
-                <div className="table-actions">
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={
-                      currentRoom.ludo?.turnPlayerId !== socket.id || currentRoom.ludo?.winnerId
-                    }
-                    onClick={rollDice}
-                  >
-                    Roll dice
-                  </button>
-                  <span className="muted">
-                    {currentRoom.ludo?.lastRoll
-                      ? `Last roll: ${currentRoom.ludo.lastRoll}`
-                      : 'No dealer rotation in Ludo — take turns rolling.'}
-                  </span>
-                </div>
-                <ul className="player-list">
-                  {currentRoom.players?.map((player) => (
-                    <li key={player.id}>
-                      <span>
-                        {player.name}
-                        {player.isTurn ? ' · Turn' : ''}
-                        {player.id === socket.id ? ' (you)' : ''}
-                        {typeof player.position === 'number' ? ` · space ${player.position}` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <LudoBoard
+                room={currentRoom}
+                socketId={socket.id}
+                onRoll={rollDice}
+                onMove={moveToken}
+              />
             )}
           </div>
         </section>
