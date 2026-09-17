@@ -75,7 +75,6 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     return list;
   }, [room.players, socketId]);
   const turnPlayer = players.find((p) => p.id === ludo.turnPlayerId);
-  const turnColor = ludo.colors?.[ludo.turnPlayerId] || myColor || 'red';
   const canRoll =
     isMyTurn && pendingRoll == null && !diceSpin && !(winnerId && ludo.rankings?.includes(socketId));
 
@@ -254,7 +253,6 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
               const isMe = p.id === socketId;
               const finished = p.finishedTokens || 0;
               const initials = (p.name || '?').slice(0, 2).toUpperCase();
-              const showDice = isMe || active;
               return (
                 <div
                   key={p.id}
@@ -274,8 +272,9 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                       {p.name}
                       {isMe ? ' (you)' : ''}
                     </strong>
-                    <span>
+                    <span className="ludo-player-sub">
                       {color} · {finished}/4 home
+                      {active && <em className="ludo-turn-badge">Turn</em>}
                     </span>
                     {active && (
                       <div className="ludo-mini-timer" aria-hidden="true">
@@ -283,27 +282,24 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                       </div>
                     )}
                   </div>
-                  {showDice && (
+                  {isMe && (
                     <button
                       type="button"
                       className={`ludo-player-dice ${active ? 'is-live' : ''} ${diceSpin && active ? 'is-rolling' : ''}`}
-                      disabled={!isMe || !canRoll}
-                      onClick={isMe ? handleRoll : undefined}
-                      aria-label={isMe && canRoll ? 'Roll dice' : `${p.name} dice`}
+                      disabled={!canRoll}
+                      onClick={handleRoll}
+                      aria-label={canRoll ? 'Roll dice' : 'Your dice'}
                     >
-                      <DiceFace value={active ? displayRoll : isMe ? displayRoll : null} spinning={diceSpin && active} />
-                      {isMe && (
-                        <span className="ludo-player-dice-label">
-                          {pendingRoll != null && isMyTurn
-                            ? pendingRoll
-                            : canRoll
-                              ? 'Roll'
-                              : displayRoll || '—'}
-                        </span>
-                      )}
+                      <DiceFace value={displayRoll} spinning={diceSpin && active} />
+                      <span className="ludo-player-dice-label">
+                        {pendingRoll != null && isMyTurn
+                          ? pendingRoll
+                          : canRoll
+                            ? 'Roll'
+                            : displayRoll || '—'}
+                      </span>
                     </button>
                   )}
-                  {active && <span className="ludo-turn-badge">Turn</span>}
                 </div>
               );
             })}
@@ -312,19 +308,6 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
           <div className="ludo-board-frame">
             <div className="ludo-board-glow" aria-hidden="true" />
             <div className="ludo-board-stack">
-              <div
-                className={`ludo-board-dice color-${turnColor} ${diceSpin ? 'is-rolling' : ''} ${isMyTurn ? 'is-mine' : ''}`}
-              >
-                <button
-                  type="button"
-                  className="ludo-board-dice-btn"
-                  disabled={!canRoll}
-                  onClick={handleRoll}
-                  aria-label={canRoll ? 'Roll dice' : 'Current dice'}
-                >
-                  <DiceFace value={displayRoll} spinning={diceSpin} />
-                </button>
-              </div>
               <div className="ludo-board" role="img" aria-label="Ludo board">
               {Array.from({ length: GRID * GRID }, (_, i) => {
                 const r = Math.floor(i / GRID);
