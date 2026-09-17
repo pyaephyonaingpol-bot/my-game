@@ -10,6 +10,8 @@ import {
   cellToPercent,
   buildMoveSteps,
   homeColorAt,
+  startColorAtMainIndex,
+  posForProgress,
 } from './ludoBoardLayout';
 import './LudoBoard.css';
 
@@ -57,6 +59,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
   const [turnLeft, setTurnLeft] = useState(TURN_SECONDS);
   const [animOverrides, setAnimOverrides] = useState({}); // tokenId -> {left, top}
   const [captureBurst, setCaptureBurst] = useState(null);
+  const [trail, setTrail] = useState(null); // { color, cells: [{r,c}] }
   const animRef = useRef(0);
   const ludo = room.ludo || {};
   const isMyTurn = ludo.turnPlayerId === socketId;
@@ -110,6 +113,9 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
       const to = payload.to;
       const steps = buildMoveSteps(color, from, to, payload.tokenIndex ?? 0);
       const seq = (animRef.current += 1);
+      if (color && steps.length) {
+        setTrail({ color, cells: steps });
+      }
 
       if (steps.length > 1) {
         let i = 0;
@@ -119,6 +125,9 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
           const pct = cellToPercent(pos);
           if (pct) {
             setAnimOverrides((prev) => ({ ...prev, [tokenId]: pct }));
+          }
+          if (color) {
+            setTrail({ color, cells: steps.slice(0, i + 1) });
           }
           i += 1;
           if (i < steps.length) {
@@ -131,10 +140,13 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                 delete next[tokenId];
                 return next;
               });
-            }, 40);
+              setTrail(null);
+            }, 280);
           }
         };
         tick();
+      } else {
+        setTimeout(() => setTrail(null), 400);
       }
 
       if (payload.captured) {
@@ -174,6 +186,21 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     }
     return list;
   }, [ludo.tokens]);
+
+  const destMarkers = useMemo(() => {
+    if (!legalMoves.length || !turnColor) return [];
+    return legalMoves
+      .map((m) => {
+        const token = tokens.find((t) => t.id === m.tokenId);
+        const idx = token?.index ?? 0;
+        const end = m.to === 99 ? 57 : m.to;
+        const pos = posForProgress(turnColor, end, idx);
+        const pct = cellToPercent(pos);
+        if (!pct) return null;
+        return { tokenId: m.tokenId, color: turnColor, pct, pos };
+      })
+      .filter(Boolean);
+  }, [legalMoves, turnColor, tokens]);
 
   const handleRoll = () => {
     if (!isMyTurn || pendingRoll != null || diceSpin) return;
@@ -302,6 +329,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                   (mainIdx === 13 && type === 'path') ||
                   (mainIdx === 26 && type === 'path') ||
                   (mainIdx === 39 && type === 'path');
+                const startColor = isStart ? startColorAtMainIndex(mainIdx) : null;
                 return (
                   <div
                     key={`${r}-${c}`}
@@ -310,6 +338,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                       type,
                       isSafe ? 'is-safe' : '',
                       homeColor ? `home-${homeColor}` : '',
+                      startColor ? `start-${startColor}` : '',
                       isStart ? 'is-start' : '',
                     ]
                       .filter(Boolean)
@@ -337,6 +366,41 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                     ))}
                   </div>
                 </div>
+              ))}
+
+              {trail?.cells?.map((pos, i) => {
+                const pct = cellToPercent(pos);
+                if (!pct) return null;
+                return (
+                  <span
+                    key={`trail-${i}-${pos.r}-${pos.c}`}
+                    className={`ludo-move-mark is-trail color-${trail.color}`}
+                    style={{
+                      left: pct.left,
+                      top: pct.top,
+                      '--token': COLOR_HEX[trail.color],
+                    }}
+                    aria-hidden="true"
+                  />
+                );
+              })}
+
+              {destMarkers.map((d) => (
+                <button
+                  key={`dest-${d.tokenId}`}
+                  type="button"
+                  className={`ludo-move-mark is-dest color-${d.color}`}
+                  style={{
+                    left: d.pct.left,
+                    top: d.pct.top,
+                    '--token': COLOR_HEX[d.color],
+                  }}
+                  onClick={() => {
+                    const tok = tokens.find((t) => t.id === d.tokenId);
+                    if (tok) handleTokenClick(tok);
+                  }}
+                  aria-label={`Move ${d.color} token here`}
+                />
               ))}
 
               {tokens.map((t) => {

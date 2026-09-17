@@ -165,11 +165,20 @@ export function buildMoveSteps(color, from, to, tokenIndex = 0) {
   return steps.filter(Boolean);
 }
 
-function posForProgress(color, progress, tokenIndex) {
+export const START_MAIN_INDEX = { red: 0, green: 13, yellow: 26, blue: 39 };
+
+export function startColorAtMainIndex(mainIdx) {
+  if (mainIdx === 0) return 'red';
+  if (mainIdx === 13) return 'green';
+  if (mainIdx === 26) return 'yellow';
+  if (mainIdx === 39) return 'blue';
+  return null;
+}
+
+export function posForProgress(color, progress, tokenIndex = 0) {
   if (progress == null || progress < 0) return YARD_SLOTS[color]?.[tokenIndex];
   if (progress >= 57) return tokenGridPos({ color, finished: true, pathIndex: 99 });
   if (progress >= 52) return HOME_PATH[color]?.[progress - 52];
-  const START = { red: 0, green: 13, yellow: 26, blue: 39 };
-  const abs = ((START[color] || 0) + progress) % 52;
+  const abs = ((START_MAIN_INDEX[color] || 0) + progress) % 52;
   return MAIN_PATH_52[abs];
 }
