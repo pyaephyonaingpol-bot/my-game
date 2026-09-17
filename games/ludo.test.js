@@ -206,6 +206,21 @@ function withRoll(fn, value) {
   console.log('✓ Win detection, rankings, and turn skip for finished players');
 }
 
+// --- One legal move stays pending (client reveals the number, then moves) ---
+{
+  const { engine, room } = makeRoom(['a', 'b']);
+  const tok = room.game.tokensByPlayer.get('a')[0];
+  tok.pathIndex = 0;
+  const res = withRoll(() => engine.roll(room, { id: 'a' }), 3);
+  assert.ok(!res.error, res.error);
+  assert.strictEqual(res.broadcast.event, 'game:ludoRolled');
+  assert.strictEqual(res.broadcast.data.roll, 3);
+  assert.strictEqual(room.game.pendingRoll, 3);
+  assert.strictEqual(tok.pathIndex, 0, 'token waits until the move is sent');
+  assert.ok(res.broadcast.data.legalMoves.some((m) => m.tokenId === tok.id));
+  console.log('✓ Single legal move waits for reveal then move');
+}
+
 // --- Pass turn when no moves (non-6) ---
 {
   const { engine, room } = makeRoom(['a', 'b']);
