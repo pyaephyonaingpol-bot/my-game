@@ -58,7 +58,6 @@ function evaluatePokerHand(cards) {
   const suits = new Set(cards.map((card) => card.suit));
   const isFlush = suits.size === 1;
   const isStraightHand = isStraight(values);
-  const highCard = values[0];
 
   if (isFlush && isStraightHand) {
     const high = straightHigh(values);
@@ -148,9 +147,11 @@ function evaluatePokerHand(cards) {
     };
   }
 
+  const highCardRank = [...cards].sort((a, b) => rankValue(b.rank) - rankValue(a.rank))[0].rank;
+
   return {
     category: 0,
-    label: `High card (${cards[0].rank})`,
+    label: `High card (${highCardRank})`,
     points: null,
     key: [0, ...values],
   };

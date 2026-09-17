@@ -34,6 +34,19 @@ function card(rank, suit) {
   console.log('✓ Hold\'em winners prefer higher pair');
 }
 
+{
+  const ev = evaluateBestPokerHand([
+    card('2', '♥'),
+    card('5', '♦'),
+    card('9', '♣'),
+    card('J', '♣'),
+    card('A', '♠'),
+  ]);
+  assert.strictEqual(ev.category, 0);
+  assert.strictEqual(ev.label, 'High card (A)');
+  console.log('✓ High-card label uses the highest rank');
+}
+
 // --- Poker engine smoke ---
 {
   const engine = new PokerEngine();
@@ -58,10 +71,41 @@ function card(rank, suit) {
   assert.strictEqual(room.game.hands.get('p1').length, 2);
   assert.ok(room.potCents > 0);
 
+  const sb = engine.check(room, { id: room.game.toAct });
+  assert.ok(sb.error, 'Heads-up SB must call the big blind, not check');
+
   const toAct = room.game.toAct;
   const fold = engine.fold(room, { id: toAct });
   assert.ok(!fold.error, fold.error);
   console.log('✓ Poker Hold\'em start + fold advances');
+}
+
+{
+  const engine = new PokerEngine();
+  const room = {
+    id: 't-burn',
+    hostId: 'p1',
+    seatOrder: ['p1', 'p2'],
+    players: new Map(),
+    roundsPlayed: 0,
+  };
+  room.players.set('p1', engine.createPlayer('p1', 'A'));
+  room.players.set('p2', engine.createPlayer('p2', 'B'));
+  engine.initRoom(room);
+  engine.onPlayerJoin(room, 'p1');
+  engine.onPlayerJoin(room, 'p2');
+  room.dealerId = 'p1';
+  room.game.buttonId = 'p1';
+  engine.startRound(room, { id: 'p1' });
+  const sbId = room.game.toAct;
+  engine.call(room, { id: sbId });
+  const bbId = room.game.toAct;
+  engine.check(room, { id: bbId });
+  assert.strictEqual(room.game.phase, 'flop');
+  assert.strictEqual(room.game.board.length, 3);
+  assert.strictEqual(room.game.burns.length, 1);
+  assert.strictEqual(room.game.deck.length, 52 - 4 - 1 - 3);
+  console.log('✓ Casino flop burns one card then deals three');
 }
 
 // --- Ludo legal moves / capture path ---

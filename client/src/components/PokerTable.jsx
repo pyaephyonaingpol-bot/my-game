@@ -6,10 +6,10 @@ import './PokerTable.css';
 
 const SEAT_STYLES = [
   { left: '50%', top: '88%' },
-  { left: '10%', top: '58%' },
-  { left: '22%', top: '18%' },
-  { left: '78%', top: '18%' },
-  { left: '90%', top: '58%' },
+  { left: '11%', top: '58%' },
+  { left: '22%', top: '16%' },
+  { left: '78%', top: '16%' },
+  { left: '89%', top: '58%' },
 ];
 
 function visualIndex(seatIndex, mySeat) {
@@ -18,8 +18,24 @@ function visualIndex(seatIndex, mySeat) {
   return (seatIndex - mySeat + 5) % 5;
 }
 
+function HoleCards({ cards, backs, size, fan }) {
+  const count = cards?.length || backs || 0;
+  if (!count) return null;
+  return (
+    <div className={`poker-hole poker-hole-${fan || size}`}>
+      {cards
+        ? cards.map((card, i) => (
+            <CardFace key={`${card}-${i}`} card={card} size={size} className={`poker-hole-card i-${i}`} />
+          ))
+        : Array.from({ length: backs }).map((_, i) => (
+            <CardBack key={i} size={size} className={`poker-hole-card i-${i}`} />
+          ))}
+    </div>
+  );
+}
+
 /**
- * Texas Hold'em table — community board, fold/check/call/raise, chip flights.
+ * Casino Hold'em felt — fanned hole cards, 5-card board, burn pile, dealer puck.
  */
 export function PokerTable({
   room,
@@ -46,6 +62,7 @@ export function PokerTable({
   const callAmount = Number(room.callAmount || 0);
   const inHand = phase !== 'waiting' && phase !== 'showdown';
   const isButton = room.buttonId === socketId || room.dealerId === socketId;
+  const burnCount = Math.min(3, Number(room.burnCount || 0));
 
   const seats = useMemo(() => {
     const slots = room.seatSlots || [];
@@ -97,8 +114,15 @@ export function PokerTable({
 
   return (
     <div className="poker-stage">
-      <div className="poker-table" aria-label="Poker table">
+      <div className="poker-table" aria-label="Texas Hold'em table">
         <div className="poker-felt">
+          <div className="poker-rail" aria-hidden="true" />
+
+          <div className="poker-phase-pill">
+            {(phase || 'waiting').toUpperCase()}
+            {room.toActName ? ` · ${room.toActName}` : ''}
+          </div>
+
           <div className="poker-pot">
             <span className="poker-pot-label">Pot</span>
             <strong>${pot.toFixed(0)}</strong>
@@ -109,20 +133,24 @@ export function PokerTable({
             </div>
           </div>
 
-          <div className="poker-board">
-            {[0, 1, 2, 3, 4].map((i) => {
-              const card = board[i];
-              return (
-                <div key={i} className={`poker-board-slot ${card ? 'has-card' : ''}`}>
-                  {card ? <CardFace card={card} size="seat" /> : <span className="poker-board-empty" />}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="poker-phase-pill">
-            {(phase || 'waiting').toUpperCase()}
-            {room.toActName ? ` · ${room.toActName}` : ''}
+          <div className="poker-community">
+            {burnCount > 0 && (
+              <div className="poker-burns" title="Burn cards">
+                {Array.from({ length: burnCount }).map((_, i) => (
+                  <CardBack key={i} size="seat" className={`poker-burn i-${i}`} />
+                ))}
+              </div>
+            )}
+            <div className="poker-board">
+              {[0, 1, 2, 3, 4].map((i) => {
+                const card = board[i];
+                return (
+                  <div key={i} className={`poker-board-slot ${card ? 'has-card' : ''}`}>
+                    {card ? <CardFace card={card} size="board" /> : <span className="poker-board-empty" />}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {flyingChips.map((chip) => (
@@ -141,9 +169,15 @@ export function PokerTable({
             const style = SEAT_STYLES[v];
             const isMe = seat.playerId === socketId;
             const isTurn = room.toAct === seat.playerId;
-            const hole = isMe && room.myHand?.cards ? room.myHand.cards : null;
+                const hole = isMe
+                  ? room.myHand?.cards || (room.revealed ? seat.hand?.cards : null)
+                  : null;
             const showBacks = !isMe && seat.hand?.cardCount > 0 && !seat.hand?.folded && inHand;
-            const showRevealed = seat.hand?.cards;
+            const showRevealed = !isMe && seat.hand?.cards;
+            const isDealerSeat = room.buttonId === seat.playerId;
+            const isSb = room.sbId === seat.playerId;
+            const isBb = room.bbId === seat.playerId;
+            const cardSize = isMe ? 'hero' : 'poker';
 
             return (
               <div
@@ -153,22 +187,25 @@ export function PokerTable({
                 }`}
                 style={style}
               >
-                <div className="poker-seat-cards">
-                  {hole
-                    ? hole.map((c) => <CardFace key={c} card={c} size="seat" />)
-                    : showRevealed
-                      ? showRevealed.map((c) => <CardFace key={c} card={c} size="seat" />)
-                      : showBacks
-                        ? Array.from({ length: seat.hand.cardCount }).map((_, i) => (
-                            <CardBack key={i} size="seat" />
-                          ))
-                        : null}
+                <HoleCards
+                  cards={hole || showRevealed || null}
+                  backs={showBacks ? seat.hand.cardCount : 0}
+                  size={cardSize}
+                  fan={isMe ? 'hero' : 'op'}
+                />
+                <div className="poker-seat-meta">
+                  {isDealerSeat && (
+                    <span className="poker-puck" title="Dealer">
+                      D
+                    </span>
+                  )}
+                  {isSb && <span className="poker-blind sb">SB</span>}
+                  {isBb && <span className="poker-blind bb">BB</span>}
+                  <div className="poker-avatar">{(seat.player?.name || '?').slice(0, 2).toUpperCase()}</div>
                 </div>
-                <div className="poker-avatar">{(seat.player?.name || '?').slice(0, 2).toUpperCase()}</div>
                 <div className="poker-name">
                   {seat.player?.name || 'Empty'}
                   {isMe ? ' (you)' : ''}
-                  {room.buttonId === seat.playerId ? ' · D' : ''}
                 </div>
                 <div className="poker-stack">${Number(seat.player?.balance || 0).toFixed(0)}</div>
                 {Number(seat.player?.streetBet || 0) > 0 && (

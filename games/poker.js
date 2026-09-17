@@ -57,6 +57,9 @@ class PokerEngine extends GameEngine {
       revealed: false,
       lastShowdown: null,
       minRaiseCents: toCents(MIN_RAISE),
+      burns: [],
+      sbId: null,
+      bbId: null,
     };
   }
 
@@ -137,6 +140,9 @@ class PokerEngine extends GameEngine {
       playerHands,
       lastShowdown: g.lastShowdown,
       blinds: { small: SMALL_BLIND, big: BIG_BLIND },
+      sbId: g.sbId || null,
+      bbId: g.bbId || null,
+      burnCount: Array.isArray(g.burns) ? g.burns.length : 0,
       canCheck: false,
       canCall: false,
       callAmount: 0,
@@ -273,6 +279,7 @@ class PokerEngine extends GameEngine {
     room.game.committed = new Map();
     room.game.revealed = false;
     room.game.lastShowdown = null;
+    room.game.burns = [];
     room.potCents = 0;
     room.bets = new Map();
     room.roundsPlayed += 1;
@@ -289,6 +296,8 @@ class PokerEngine extends GameEngine {
 
     this.postBlind(room, sbId, SMALL_BLIND);
     const bbPosted = this.postBlind(room, bbId, BIG_BLIND);
+    room.game.sbId = sbId;
+    room.game.bbId = bbId;
     room.game.streetBetCents = bbPosted || toCents(BIG_BLIND);
     room.game.minRaiseCents = toCents(MIN_RAISE);
     room.game.lastAggressor = bbId;
@@ -346,8 +355,13 @@ class PokerEngine extends GameEngine {
   }
 
   dealBoard(room, count) {
+    if (!Array.isArray(room.game.burns)) room.game.burns = [];
+    if (room.game.deck.length) {
+      room.game.burns.push(room.game.deck.pop());
+    }
     const cards = [];
     for (let i = 0; i < count; i += 1) {
+      if (!room.game.deck.length) break;
       cards.push(room.game.deck.pop());
     }
     room.game.board.push(...cards);
@@ -410,9 +424,9 @@ class PokerEngine extends GameEngine {
   }
 
   runoutAndShowdown(room) {
-    while (room.game.board.length < 5 && room.game.deck.length) {
-      room.game.board.push(room.game.deck.pop());
-    }
+    if (room.game.board.length === 0) this.dealBoard(room, 3);
+    if (room.game.board.length === 3) this.dealBoard(room, 1);
+    if (room.game.board.length === 4) this.dealBoard(room, 1);
     room.game.phase = 'river';
     return this.showdown(room);
   }
