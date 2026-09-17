@@ -1,22 +1,19 @@
 import { useCallback } from 'react';
-import { CardBack, CardFace, FloatingAssistiveToken } from './Card';
-import { peekKey } from './peekUtils';
+import { CardFace } from './Card';
+import { SqueezeCard } from './SqueezeCard';
+import { isAutoRevealed, peekKey } from './peekUtils';
 import './SqueezeHandView.css';
 
 function isCardPeeked(seatIndex, cardIndex, card, peekedMap) {
+  if (isAutoRevealed(cardIndex)) return true;
   if (seatIndex == null) return Boolean(peekedMap?.[`${cardIndex}-${card}`]);
   return Boolean(peekedMap?.[peekKey(seatIndex, cardIndex, card)]);
 }
 
 /**
- * AssistiveTouch cover stack — every card starts under a CardBack cover.
- *
- * Flow:
- *  1st card: face under draggable cover → drag cover off-screen to reveal
- *  2nd card: next cover appears → drag off-screen to reveal
- *  3rd card (after Hit): same cover drag — never auto-reveals
- *
- * Covers never snap away early; reveal commits only after a full off-screen drag.
+ * Authentic SKM squeeze:
+ *  - 1st card face-up by default
+ *  - 2nd (and 3rd after Hit) peeled line-by-line via SqueezeCard
  */
 export function SqueezeHandView({
   cards,
@@ -41,77 +38,62 @@ export function SqueezeHandView({
   const peeked = hand.map(
     (card, i) => revealAll || isCardPeeked(seatIndex, i, card, peekedMap),
   );
-
-  // Next card that still needs its cover dragged off-screen.
-  const nextIndex = peeked.findIndex((done) => !done);
-  const awaitingCover = nextIndex >= 0;
-  const coverCard = awaitingCover ? hand[nextIndex] : null;
-  const allPeeked = !awaitingCover;
+  const interactivePending = peeked.findIndex((done, i) => i > 0 && !done);
+  const allInteractiveDone = interactivePending < 0;
 
   return (
     <div
-      className={`skm-hand-view ${hand.length >= 3 ? 'is-triple' : hand.length === 2 ? 'is-pair' : 'is-single'}`}
+      className={`skm-hand-view skm-squeeze-flow ${hand.length >= 3 ? 'is-triple' : hand.length === 2 ? 'is-pair' : 'is-single'}`}
     >
-      <div className="skm-stage-anchor" aria-label="Card stack">
-        {/* Revealed faces stay fixed underneath — never re-cover once peeked */}
+      <div className="skm-card-row" aria-label="Your cards">
         {hand.map((card, i) => {
-          if (!peeked[i]) return null;
-          // Active covered slot uses the center; park earlier cards to the side.
-          const isParked = awaitingCover ? i < nextIndex : i > 0;
-          const slotClass = !isParked
-            ? 'skm-fixed-face-slot'
-            : i >= 2
-              ? 'skm-parked-third'
-              : i === 1
-                ? 'skm-parked-second'
-                : 'skm-parked-first';
+          const done = peeked[i];
+          if (isAutoRevealed(i) || (done && i === 0)) {
+            return (
+              <div key={`face-${i}-${card}`} className="skm-slot skm-slot-open">
+                <CardFace card={card} size="squeeze" className="skm-fixed-face" />
+                <span className="skm-slot-label">1st</span>
+              </div>
+            );
+          }
+
+          if (done) {
+            return (
+              <div key={`face-${i}-${card}`} className="skm-slot skm-slot-open">
+                <CardFace card={card} size="squeeze" className="skm-fixed-face" />
+                <span className="skm-slot-label">{i === 1 ? '2nd' : '3rd'}</span>
+              </div>
+            );
+          }
+
+          const isActiveSqueeze = interactivePending === i;
           return (
             <div
-              key={`face-${i}-${card}`}
-              className={slotClass}
-              aria-hidden={isParked ? true : undefined}
+              key={`squeeze-${i}-${card}`}
+              className={`skm-slot skm-slot-squeeze ${isActiveSqueeze ? 'is-active' : 'is-waiting'}`}
             >
-              <CardFace card={card} size="squeeze" className="skm-fixed-face" />
+              <SqueezeCard
+                card={card}
+                active={Boolean(active && isActiveSqueeze)}
+                alreadyPeeked={false}
+                onPeeked={() => markPeeked(i, card)}
+              />
+              <span className="skm-slot-label">{i === 1 ? 'Squeeze 2nd' : 'Squeeze 3rd'}</span>
             </div>
           );
         })}
-
-        {/* Current card face under the cover (hidden until cover leaves the screen) */}
-        {awaitingCover && (
-          <div className="skm-fixed-face-slot skm-under-cover" aria-hidden="true">
-            <CardFace card={coverCard} size="squeeze" className="skm-fixed-face" />
-          </div>
-        )}
-
-        {/* Draggable CardBack cover — one at a time, full off-screen drag required */}
-        {awaitingCover && (
-          <FloatingAssistiveToken
-            key={`cover-${nextIndex}-${coverCard}`}
-            className="skm-assistive-cover"
-            disabled={!active}
-            offScreenRatio={0.42}
-            onDragAway={() => markPeeked(nextIndex, coverCard)}
-            initial={{ x: 0, y: 0 }}
-          >
-            <CardBack
-              size="squeeze"
-              className="skm-assistive-face"
-              aria-label={`Drag cover fully off screen to reveal card ${nextIndex + 1}`}
-            />
-          </FloatingAssistiveToken>
-        )}
       </div>
 
-      {awaitingCover && (
+      {!allInteractiveDone && (
         <p className="skm-hand-caption">
-          Drag the cover fully off the screen to reveal card {nextIndex + 1}
+          First card is open — peel the next card line by line from the top-left corner
         </p>
       )}
-      {allPeeked && !revealAll && (
+      {allInteractiveDone && !revealAll && (
         <p className="skm-hand-caption skm-hand-caption-ready">
           {hand.length >= 3
             ? 'All cards revealed — Stay or Clear'
-            : 'Cards revealed — Hit, Stay, or Clear'}
+            : 'Cards ready — Hit, Stay, or Clear'}
         </p>
       )}
     </div>

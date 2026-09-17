@@ -524,11 +524,12 @@ class ShanKoeMeeEngine extends CardBankerEngine {
               }`
             : match?.tied
               ? 'Tie · Bank takes'
-              : `Lost to Bank · -$${fromCents(match.betCents || 0).toFixed(2)}${
-                  match.tiebreakDetail ? ` · ${match.tiebreakDetail}` : ''
+              : `Lost to Bank · -$${fromCents(match?.betCents || 0).toFixed(2)}${
+                  match?.tiebreakDetail ? ` · ${match.tiebreakDetail}` : ''
                 }`,
         won: !isBank && match?.winner === 'player',
         betAgainstBank: fromCents(match?.betCents || room.bets.get(playerId) || 0),
+        forfeit: Boolean(match?.forfeit),
         tiebreakReason: match?.tiebreakReason || null,
         tiebreakDetail: match?.tiebreakDetail || null,
         natural: evaluation.autoShan,
@@ -560,6 +561,33 @@ class ShanKoeMeeEngine extends CardBankerEngine {
       const player = room.players.get(playerId);
       const playerCards = room.game.hands.get(playerId);
       if (!player || !playerCards) continue;
+
+      const decision = room.game.decisions?.get(playerId);
+      if (decision === 'forfeit') {
+        // Bank keeps the stake; player already forfeited without a compare.
+        banker.balanceCents += betCents;
+        bankNetCents += betCents;
+        bankWins += 1;
+        comparisons.push({
+          playerId,
+          playerName: player.name,
+          betCents,
+          payoutCents: 0,
+          winner: 'bank',
+          tied: false,
+          forfeit: true,
+          multiplier: 1,
+          playerPoints: null,
+          playerLabel: 'Cleared',
+          bankPoints: null,
+          bankLabel: null,
+          playerNatural: false,
+          bankNatural: false,
+          tiebreakReason: 'forfeit',
+          tiebreakDetail: 'Player cleared hand',
+        });
+        continue;
+      }
 
       const vs = comparePlayerVsBank(playerCards, bankCards);
       const mult = Math.max(1, vs.playerEval.multiplier || 1);

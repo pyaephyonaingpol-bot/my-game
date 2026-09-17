@@ -8,8 +8,8 @@ import './SqueezeModal.css';
 const RESULT_DWELL_MS = 2800;
 
 /**
- * Peek modal: fixed bottom card + AssistiveTouch top card.
- * After the 2nd card is dragged, player manually Hit / Stay / Clear — never auto-wins on 8/9.
+ * Peek modal: first card open, second card line-by-line squeeze.
+ * Hit / Stay / Clear stay available after interactive cards are revealed — never auto-win on 8/9.
  */
 export function SqueezeModal({
   cards,
@@ -121,7 +121,7 @@ export function SqueezeModal({
     if (myDecision === 'hit' && safeCards.length < 3) return 'Drawing your third card…';
     if (myDecision === 'forfeit') return 'Hand cleared';
     if (!fullyPeeked) {
-      return 'Drag each cover fully off the screen to reveal the card beneath';
+      return 'First card is open — squeeze the next card line by line from the top-left';
     }
     if (myDecision === 'hit' && safeCards.length >= 3) {
       return handPoints != null

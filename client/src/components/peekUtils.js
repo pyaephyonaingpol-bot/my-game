@@ -1,6 +1,6 @@
-/** No card is auto-revealed — every card needs its AssistiveTouch cover dragged off-screen. */
-export function isAutoRevealed(_cardIndex, _handLength) {
-  return false;
+/** First dealt card is face-up by default; later cards need line-by-line squeeze. */
+export function isAutoRevealed(cardIndex, _handLength) {
+  return cardIndex === 0;
 }
 
 export function peekKey(seatIndex, cardIndex, card) {
@@ -13,8 +13,8 @@ export function cardNeedsPeek(seatIndex, cardIndex, card, handLength, peekedMap)
 }
 
 /**
- * Every dealt card (1st, 2nd, and 3rd) must be manually uncovered.
- * Decisions unlock only after all current cards are peeked.
+ * Interactive cards (2nd, 3rd) must be squeezed before decisions unlock.
+ * Card 0 is always treated as already revealed.
  */
 export function handNeedsPeek(seatIndex, cards, peekedMap) {
   const hand = Array.isArray(cards) ? cards.filter((c) => c && c !== 'back') : [];

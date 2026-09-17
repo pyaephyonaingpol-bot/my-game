@@ -1,15 +1,68 @@
 .skm-hand-view {
   position: relative;
-  width: min(82vw, 380px);
+  width: min(92vw, 420px);
   margin: 0 auto;
-  padding-bottom: 56px;
-  min-height: min(72vw, 340px);
+  padding-bottom: 12px;
+  min-height: min(58vw, 300px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 10px;
 }
 
+.skm-card-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(10px, 3vw, 18px);
+  width: 100%;
+  min-height: min(52vw, 260px);
+}
+
+.skm-slot {
+  position: relative;
+  width: min(38vw, 168px);
+  height: min(54vw, 236px);
+  flex: 0 0 auto;
+}
+
+.skm-slot-open .skm-fixed-face,
+.skm-slot-squeeze .skm-squeeze-card {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.skm-slot-open {
+  border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.skm-slot-squeeze.is-waiting {
+  opacity: 0.55;
+  filter: grayscale(0.2);
+  pointer-events: none;
+}
+
+.skm-slot-label {
+  position: absolute;
+  left: 50%;
+  bottom: -22px;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #c9d4ef;
+  white-space: nowrap;
+}
+
+.skm-fixed-face {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+/* Legacy AssistiveTouch stack (kept for non-SKM reuse) */
 .skm-stage-anchor {
   position: relative;
   width: min(44vw, 196px);
@@ -17,7 +70,6 @@
   isolation: isolate;
 }
 
-/* Fixed faces under the active cover */
 .skm-fixed-face-slot,
 .skm-under-cover {
   position: absolute;
@@ -32,17 +84,12 @@
   z-index: 2;
 }
 
-.skm-fixed-face,
 .skm-assistive-face {
   width: 100% !important;
   height: 100% !important;
   display: block;
 }
 
-/*
- * AssistiveTouch CardBack cover — absolute over the face.
- * Override .assistive-token { position: relative }.
- */
 .skm-stage-anchor > .assistive-token.skm-assistive-cover {
   position: absolute;
   inset: 0;
@@ -54,7 +101,6 @@
   box-sizing: border-box;
 }
 
-/* Previously revealed cards fan out so the active cover stays centered */
 .skm-parked-first,
 .skm-parked-second,
 .skm-parked-third {
@@ -77,37 +123,26 @@
   z-index: 2;
 }
 
-.skm-parked-first .card-face,
-.skm-parked-second .card-face,
-.skm-parked-third .card-face {
-  width: 100%;
-  height: 100%;
-}
-
 .skm-hand-caption {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  transform: translateX(-50%);
-  margin: 0;
-  font-size: 0.72rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
-  white-space: nowrap;
+  margin: 18px 0 0;
   text-align: center;
-  max-width: 95%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #9aa6c8;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  max-width: 36ch;
 }
 
 .skm-hand-caption-ready {
-  color: #86efac;
+  color: #bbf7d0;
 }
 
-@media (min-width: 720px) {
-  .skm-stage-anchor {
-    width: 196px;
-    height: 276px;
+@media (max-width: 520px) {
+  .skm-card-row {
+    gap: 8px;
+  }
+
+  .skm-slot {
+    width: min(42vw, 148px);
+    height: min(60vw, 208px);
   }
 }

@@ -98,4 +98,44 @@ const hitNatural = e2.hit(r2, { id: 'bank' });
 assert.ok(!hitNatural.error, hitNatural.error || 'natural may hit manually');
 console.log('✓ natural 8/9 can manually hit');
 
+// Strict 5 showdowns then bank rotates
+{
+  const { engine: e3, room: r3 } = makeRoom();
+  r3.dealerId = 'bank';
+  r3.dealerRotationCount = 0;
+  for (let i = 0; i < 5; i += 1) {
+    setHands(r3, {
+      bank: [
+        { rank: '5', suit: 'h' },
+        { rank: '2', suit: 'd' },
+      ],
+      p2: [
+        { rank: '9', suit: 's' },
+        { rank: 'K', suit: 'c' },
+      ],
+      p3: [
+        { rank: '4', suit: 'c' },
+        { rank: '3', suit: 'd' },
+      ],
+    });
+    r3.bets.clear();
+    r3.bets.set('p2', 500);
+    r3.bets.set('p3', 500);
+    r3.potCents = 1000;
+    const before = r3.dealerId;
+    const settled = e3.showdown(r3, { id: before });
+    assert.ok(!settled.error, settled.error || `showdown ${i + 1}`);
+    if (i < 4) {
+      assert.strictEqual(r3.dealerId, 'bank', `banker must remain through round ${i + 1}`);
+      assert.strictEqual(r3.dealerRotationCount, i + 1);
+      assert.strictEqual(settled.broadcast.data.dealerRotated, false);
+    } else {
+      assert.notStrictEqual(r3.dealerId, 'bank', 'banker rotates after 5th round');
+      assert.strictEqual(r3.dealerRotationCount, 0);
+      assert.strictEqual(settled.broadcast.data.dealerRotated, true);
+    }
+  }
+  console.log('✓ SKM bank rotates after exactly 5 showdowns');
+}
+
 console.log('\nIntegration checks passed.');
