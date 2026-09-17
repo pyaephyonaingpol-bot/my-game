@@ -117,6 +117,10 @@
   transition: width 1s linear;
 }
 
+.ludo-player-card.is-you {
+  border-color: rgba(134, 239, 172, 0.45);
+}
+
 .ludo-turn-badge {
   position: absolute;
   top: 8px;
@@ -130,11 +134,116 @@
   color: #fde68a;
 }
 
+.ludo-player-card.is-you .ludo-turn-badge {
+  right: auto;
+  left: 8px;
+}
+
+.ludo-player-dice {
+  flex-shrink: 0;
+  margin-left: auto;
+  border: 0;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+  min-width: 58px;
+}
+
+.ludo-player-dice:disabled {
+  cursor: default;
+}
+
+.ludo-player-dice:not(:disabled) {
+  cursor: pointer;
+}
+
+.ludo-player-dice.is-live {
+  background: rgba(251, 191, 36, 0.16);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.4);
+}
+
+.ludo-player-dice .ludo-dice-face {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+}
+
+.ludo-player-dice-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
 .ludo-board-frame {
   position: relative;
   display: grid;
   place-items: center;
   min-height: 0;
+}
+
+.ludo-board-stack {
+  position: relative;
+}
+
+.ludo-board-dice {
+  position: absolute;
+  z-index: 20;
+  pointer-events: auto;
+}
+
+.ludo-board-dice.color-green {
+  top: 0;
+  left: 0;
+  transform: translate(-18%, -18%);
+}
+
+.ludo-board-dice.color-yellow {
+  top: 0;
+  right: 0;
+  transform: translate(18%, -18%);
+}
+
+.ludo-board-dice.color-red {
+  bottom: 0;
+  left: 0;
+  transform: translate(-18%, 18%);
+}
+
+.ludo-board-dice.color-blue {
+  bottom: 0;
+  right: 0;
+  transform: translate(18%, 18%);
+}
+
+.ludo-board-dice-btn {
+  border: 0;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(8, 16, 12, 0.78);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4);
+  cursor: default;
+}
+
+.ludo-board-dice.is-mine .ludo-board-dice-btn:not(:disabled) {
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px rgba(251, 191, 36, 0.55),
+    0 10px 22px rgba(0, 0, 0, 0.4);
+}
+
+.ludo-board-dice.is-rolling .ludo-dice-face {
+  animation: ludo-dice-tumble 0.5s ease-in-out infinite;
+}
+
+.ludo-board-dice-btn:disabled {
+  cursor: default;
 }
 
 .ludo-board-glow {
@@ -558,7 +667,17 @@
   }
 
   .ludo-player-card {
-    flex: 1 1 140px;
+    flex: 1 1 160px;
+  }
+
+  .ludo-board-dice.color-green,
+  .ludo-board-dice.color-red {
+    transform: translate(6%, 0);
+  }
+
+  .ludo-board-dice.color-yellow,
+  .ludo-board-dice.color-blue {
+    transform: translate(-6%, 0);
   }
 
   .ludo-board {
