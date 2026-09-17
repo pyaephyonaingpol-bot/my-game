@@ -321,7 +321,7 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                 disabled={!canRoll}
                 onClick={handleRoll}
               >
-                <DiceFace value={displayRoll} spinning={diceSpin} />
+                <DiceFace value={displayRoll || 6} spinning={diceSpin} />
                 <span>{diceSpin ? 'Rolling…' : 'Tap to roll'}</span>
               </button>
               <p className="ludo-dice-pop-sub">{turnLeft}s left</p>
