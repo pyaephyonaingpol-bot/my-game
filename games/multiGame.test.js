@@ -113,3 +113,39 @@ function card(rank, suit) {
 }
 
 console.log('\nMulti-game poker/ludo checks passed.');
+
+// --- SKM 5-rounds-per-banker ---
+{
+  const { ShanKoeMeeEngine } = require('./shanKoeMee');
+  const engine = new ShanKoeMeeEngine();
+  const room = {
+    id: 'bank5',
+    hostId: 'b1',
+    seatOrder: ['b1', 'p2'],
+    players: new Map(),
+    roundsPlayed: 0,
+    bets: new Map(),
+    potCents: 0,
+    totalCommissionCents: 0,
+  };
+  room.players.set('b1', engine.createPlayer('b1', 'Bank'));
+  room.players.set('p2', engine.createPlayer('p2', 'P2'));
+  engine.initRoom(room);
+  engine.onPlayerJoin(room, 'b1');
+  engine.onPlayerJoin(room, 'p2');
+  room.dealerId = 'b1';
+  assert.strictEqual(room.dealerRotationCount, 0);
+
+  for (let i = 0; i < 4; i += 1) {
+    const rotated = engine.advanceDealerRotation(room);
+    assert.strictEqual(rotated, false);
+    assert.strictEqual(room.dealerId, 'b1');
+  }
+  const rotated = engine.advanceDealerRotation(room);
+  assert.strictEqual(rotated, true);
+  assert.notStrictEqual(room.dealerId, 'b1');
+  assert.strictEqual(room.dealerRotationCount, 0);
+  const pub = engine.bankRotationPublicState(room);
+  assert.strictEqual(pub.bankRoundsLimit, 5);
+  console.log('✓ SKM bank rotates strictly after 5 completed rounds');
+}

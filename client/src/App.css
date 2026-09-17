@@ -158,6 +158,23 @@
   padding: 3px 8px;
 }
 
+.lobby-rooms {
+  margin-top: 28px;
+}
+
+.lobby-rooms .section-title {
+  margin-top: 8px;
+}
+
+.lobby-rooms .room-head {
+  margin-bottom: 8px;
+}
+
+.lobby-rooms .create-form {
+  margin-top: 8px;
+  margin-bottom: 24px;
+}
+
 .history-btn,
 .mute-btn {
   flex-shrink: 0;

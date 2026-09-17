@@ -99,6 +99,9 @@ function App() {
   const [muted, setMutedState] = useState(() => isMuted());
   const [stake, setStake] = useState(() => localStorage.getItem('lobbyStake') || 'standard');
   const [lobbyFilter, setLobbyFilter] = useState('all');
+  const [openRooms, setOpenRooms] = useState([]);
+  const [createGameType, setCreateGameType] = useState('Shan Koe Mee');
+  const [createRoomName, setCreateRoomName] = useState('');
   const pendingActionRef = useRef(null);
   const lastEmitRef = useRef(null);
   const lastShowdownSig = useRef('');
@@ -135,6 +138,7 @@ function App() {
     const onConnect = () => {
       setConnected(true);
       tryRejoin();
+      socket.emit('rooms:list');
     };
     const onDisconnect = () => setConnected(false);
     const onCreated = ({ room }) => {
@@ -237,6 +241,10 @@ function App() {
       });
     };
 
+    const onRoomsUpdate = (rooms) => {
+      setOpenRooms(Array.isArray(rooms) ? rooms : []);
+    };
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:created', onCreated);
@@ -246,11 +254,13 @@ function App() {
     socket.on('room:state', onState);
     socket.on('room:error', onError);
     socket.on('game:roundResult', onRoundResult);
+    socket.on('rooms:update', onRoomsUpdate);
 
     if (!socket.connected) {
       socket.connect();
     } else {
       tryRejoin();
+      socket.emit('rooms:list');
     }
 
     return () => {
@@ -263,6 +273,7 @@ function App() {
       socket.off('room:state', onState);
       socket.off('room:error', onError);
       socket.off('game:roundResult', onRoundResult);
+      socket.off('rooms:update', onRoomsUpdate);
     };
   }, []);
 
@@ -351,6 +362,33 @@ function App() {
     }
     socket.emit('match:quickJoin', {
       gameType,
+      playerName: playerName.trim(),
+      stake,
+    });
+  };
+
+  const joinRoomById = (roomId) => {
+    if (!socket || currentRoom || matchingGame || !roomId) return;
+    setError('');
+    unlockAudio();
+    setMatchingGame('joining');
+    socket.emit('room:join', { roomId, playerName: playerName.trim() });
+  };
+
+  const createNamedRoom = (e) => {
+    e?.preventDefault?.();
+    if (!socket || currentRoom || matchingGame) return;
+    setError('');
+    unlockAudio();
+    const name =
+      createRoomName.trim() ||
+      `${createGameType} ${stake} ${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    setMatchingGame(createGameType);
+    const maxPlayers = createGameType === 'Ludo' ? 4 : 5;
+    socket.emit('room:create', {
+      roomName: name,
+      gameType: createGameType,
+      maxPlayers,
       playerName: playerName.trim(),
       stake,
     });
@@ -484,6 +522,81 @@ function App() {
               </article>
             ))}
           </div>
+
+          <section className="lobby-rooms">
+            <div className="room-head">
+              <h2 className="section-title">Open rooms</h2>
+              <button
+                type="button"
+                className="ghost"
+                disabled={!connected}
+                onClick={() => socket.emit('rooms:list')}
+              >
+                Refresh
+              </button>
+            </div>
+            <div className="room-list">
+              {openRooms.length === 0 && (
+                <p className="empty">No open rooms yet — quick join or create one below.</p>
+              )}
+              {openRooms
+                .filter((r) => (lobbyFilter === 'all' ? true : visibleGames.includes(r.gameType)))
+                .filter((r) => !stake || (r.stake || 'standard') === stake)
+                .map((room) => {
+                  const full = room.playerCount >= room.maxPlayers;
+                  return (
+                    <div key={room.id} className="room-row">
+                      <div>
+                        <strong>{room.name}</strong>
+                        <span className="muted">
+                          {room.gameType === 'Poker' ? "Texas Hold'em" : room.gameType}
+                          {' · '}
+                          {room.stake || 'standard'}
+                        </span>
+                      </div>
+                      <span className={`occupancy ${full ? 'full' : ''}`}>{room.occupancy}</span>
+                      <button
+                        type="button"
+                        className="create"
+                        disabled={!connected || full || Boolean(matchingGame)}
+                        onClick={() => joinRoomById(room.id)}
+                      >
+                        {full ? 'Full' : matchingGame === 'joining' ? 'Joining…' : 'Join'}
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+
+            <h2 className="section-title">Create a room</h2>
+            <form className="create-form" onSubmit={createNamedRoom}>
+              <label>
+                Game
+                <select
+                  value={createGameType}
+                  onChange={(e) => setCreateGameType(e.target.value)}
+                >
+                  {GAME_TYPES.map((g) => (
+                    <option key={g} value={g}>
+                      {g === 'Poker' ? "Texas Hold'em" : g}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Room name
+                <input
+                  value={createRoomName}
+                  onChange={(e) => setCreateRoomName(e.target.value)}
+                  placeholder={`${createGameType} table`}
+                  maxLength={32}
+                />
+              </label>
+              <button type="submit" className="create" disabled={!connected || Boolean(matchingGame)}>
+                Create · {stake}
+              </button>
+            </form>
+          </section>
         </>
       )}
 

@@ -553,6 +553,10 @@ io.on('connection', (socket) => {
       id: createRoomId(),
       name,
       gameType,
+      stake:
+        typeof payload.stake === 'string' && payload.stake.trim()
+          ? payload.stake.trim().toLowerCase()
+          : 'standard',
       maxPlayers,
       hostId: socket.id,
       engine,
