@@ -156,10 +156,7 @@ export function LoginPage({ loading = false, registered = false, onGateChange })
           </>
         ) : (
           <>
-            <p className="login-muted">
-              Google is not configured on this server. Continue as a guest for demo play, then
-              confirm you are 18 or older.
-            </p>
+            <p className="login-muted">Continue as a guest for demo play. You will confirm you are 18 or older next.</p>
             <button type="button" className="login-guest" onClick={enterGuest}>
               Continue as guest
             </button>
