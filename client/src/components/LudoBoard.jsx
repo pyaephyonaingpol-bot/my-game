@@ -184,6 +184,20 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
     onMove?.(token.id);
   };
 
+  const touchHandledRef = useRef(false);
+  const handleTokenPointer = (e, token) => {
+    if (e.pointerType !== 'touch') return;
+    touchHandledRef.current = true;
+    handleTokenClick(token);
+  };
+  const handleTokenMouseClick = (token) => {
+    if (touchHandledRef.current) {
+      touchHandledRef.current = false;
+      return;
+    }
+    handleTokenClick(token);
+  };
+
   const timerPct = (turnLeft / TURN_SECONDS) * 100;
 
   return (
@@ -302,9 +316,11 @@ export function LudoBoard({ room, socketId, onRoll, onMove }) {
                       '--token-soft': COLOR_SOFT[t.color],
                     }}
                     disabled={!movable}
-                    onClick={() => handleTokenClick(t)}
+                    onClick={() => handleTokenMouseClick(t)}
+                    onPointerUp={(e) => handleTokenPointer(e, t)}
                     aria-label={`${t.color} token ${t.index + 1}`}
                   >
+                    <span className="ludo-token-hit" aria-hidden="true" />
                     <span className="ludo-token-core" />
                   </button>
                 );
