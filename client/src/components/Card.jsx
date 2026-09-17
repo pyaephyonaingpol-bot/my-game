@@ -122,6 +122,20 @@ function pipIconSize(size, { large = false, dense = false } = {}) {
 }
 
 function CardPips({ rank, suit, size }) {
+  // Table seats are too small for a full 7–10 pip grid — one centered suit
+  // (plus the TL index) keeps each card readable without overlapping marks.
+  if (size === 'seat') {
+    const iconSize = FACE_RANKS.has(rank) ? 11 : 12;
+    return (
+      <span className="card-pips card-pips-seat" aria-hidden="true">
+        <span className="card-pip card-pip-court" style={{ left: '58%', top: '58%' }}>
+          {FACE_RANKS.has(rank) ? <span className="card-face-glyph">{rank}</span> : null}
+          <SuitIcon suit={suit} className="card-pip-icon" size={iconSize} />
+        </span>
+      </span>
+    );
+  }
+
   // Face cards: one clean centered court letter + suit — no stacked clutter.
   if (FACE_RANKS.has(rank)) {
     const iconSize = pipIconSize(size, { large: true });

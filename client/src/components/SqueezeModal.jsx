@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CardFace } from './Card';
 import { SqueezeHandView } from './SqueezeHandView';
-import { isHandFullyPeeked, peekKey } from './peekUtils';
+import { isHandFullyPeeked, peekKey, shouldStartFinishTimer, SKM_FINISH_SECONDS } from './peekUtils';
 import './SqueezeModal.css';
 
 const RESULT_DWELL_MS = 2800;
 
 /**
- * Peek modal: first card open, second card line-by-line squeeze.
- * Hit / Stay / Clear stay available after interactive cards are revealed — never auto-win on 8/9.
+ * Peek modal: two facedown cards stuck together.
+ * Bottom stays fixed; top card drags like AssistiveTouch, one card at a time.
+ * After both (or the 3rd), Finish has a 20s auto-complete — never auto-wins on 8/9.
  */
 export function SqueezeModal({
   cards,
@@ -36,7 +37,10 @@ export function SqueezeModal({
   const cardsKey = safeCards.join('|');
 
   const [phase, setPhase] = useState('peek');
+  const [finishLeft, setFinishLeft] = useState(null);
   const resultTimer = useRef(0);
+  const onStayRef = useRef(onStay);
+  onStayRef.current = onStay;
 
   const seatPeeked = useMemo(() => {
     const map = {};
@@ -51,6 +55,11 @@ export function SqueezeModal({
 
   const fullyPeeked = isHandFullyPeeked(seatIndex, safeCards, seatPeeked);
   const actionsReady = fullyPeeked;
+  const finishArmed = shouldStartFinishTimer({
+    fullyPeeked,
+    cardCount: safeCards.length,
+    decision: myDecision,
+  });
 
   const enterResult = useCallback(() => {
     setPhase('result');
@@ -58,6 +67,7 @@ export function SqueezeModal({
 
   const closeModal = useCallback(() => {
     window.clearTimeout(resultTimer.current);
+    setFinishLeft(null);
     onDismiss?.();
   }, [onDismiss]);
 
@@ -68,15 +78,35 @@ export function SqueezeModal({
   useEffect(() => {
     if (!open || phase !== 'peek') return undefined;
     if (!fullyPeeked) return undefined;
-
-    // Only Stay / Clear (forfeit) leave peek — never auto-finish on 8/9 or after Hit.
-    // After Hit + 3rd-card uncover, the player dismisses manually.
     if (myDecision === 'stay' || myDecision === 'forfeit') {
       enterResult();
     }
-
     return undefined;
   }, [open, phase, fullyPeeked, myDecision, enterResult]);
+
+  useEffect(() => {
+    if (!open || phase !== 'peek' || !showActions || !finishArmed) {
+      setFinishLeft(null);
+      return undefined;
+    }
+
+    setFinishLeft(SKM_FINISH_SECONDS);
+    const started = Date.now();
+    const id = window.setInterval(() => {
+      const left = Math.max(0, SKM_FINISH_SECONDS - Math.floor((Date.now() - started) / 1000));
+      setFinishLeft(left);
+      if (left > 0) return;
+      window.clearInterval(id);
+      if (safeCards.length >= 3) {
+        closeModal();
+      } else {
+        onStayRef.current?.();
+        enterResult();
+      }
+    }, 200);
+
+    return () => window.clearInterval(id);
+  }, [open, phase, showActions, finishArmed, safeCards.length, closeModal, enterResult]);
 
   useEffect(() => {
     if (!open || phase !== 'result') return undefined;
@@ -95,17 +125,28 @@ export function SqueezeModal({
   }, [open]);
 
   const handleHit = () => {
+    setFinishLeft(null);
     onHit?.();
   };
 
   const handleStay = () => {
+    setFinishLeft(null);
     onStay?.();
     enterResult();
   };
 
   const handleForfeit = () => {
+    setFinishLeft(null);
     onForfeit?.();
     enterResult();
+  };
+
+  const handleFinish = () => {
+    if (safeCards.length >= 3) {
+      closeModal();
+      return;
+    }
+    handleStay();
   };
 
   if (!open || !safeCards.length || seatIndex == null) return null;
@@ -117,20 +158,24 @@ export function SqueezeModal({
         ? `${handLabel} · ${handPoints ?? '—'} pts`
         : `Your score: ${handPoints ?? '—'}`;
 
+  const afterThird = myDecision === 'hit' && safeCards.length >= 3 && fullyPeeked;
   const hintText = (() => {
     if (myDecision === 'hit' && safeCards.length < 3) return 'Drawing your third card…';
     if (myDecision === 'forfeit') return 'Hand cleared';
     if (!fullyPeeked) {
-      return 'First card is open — squeeze the next card line by line from the top-left';
+      if (safeCards.length >= 3) {
+        return 'Third card is under the stack — drag only the top card';
+      }
+      return 'Cards are face-down and stuck. Bottom stays — drag the top card, one then the other';
     }
-    if (myDecision === 'hit' && safeCards.length >= 3) {
-      return handPoints != null
-        ? `Score ${handPoints} — tap Done when ready`
-        : 'Third card revealed — tap Done when ready';
+    if (afterThird) {
+      return finishLeft != null
+        ? `Finish now, or auto-finish in ${finishLeft}s`
+        : 'Tap Finish when ready';
     }
-    return handPoints != null
-      ? `Score ${handPoints} — choose Hit, Stay, or Clear`
-      : 'Choose Hit, Stay, or Clear — 8/9 never auto-finishes';
+    return finishLeft != null
+      ? `Hit a third, or Finish (${finishLeft}s)`
+      : 'Choose Hit or Finish — 8/9 never auto-wins';
   })();
 
   const modal = (
@@ -193,13 +238,9 @@ export function SqueezeModal({
 
             {showActions && (
               <div className="squeeze-modal-actions">
-                {myDecision === 'hit' && safeCards.length >= 3 && fullyPeeked ? (
-                  <button
-                    type="button"
-                    className="squeeze-action primary"
-                    onClick={closeModal}
-                  >
-                    Done
+                {afterThird ? (
+                  <button type="button" className="squeeze-action primary" onClick={handleFinish}>
+                    Finish{finishLeft != null ? ` · ${finishLeft}s` : ''}
                   </button>
                 ) : (
                   <>
@@ -215,9 +256,9 @@ export function SqueezeModal({
                       type="button"
                       className="squeeze-action ghost"
                       disabled={!canStay || !actionsReady}
-                      onClick={handleStay}
+                      onClick={handleFinish}
                     >
-                      Stand (Stay)
+                      Finish{finishLeft != null && actionsReady ? ` · ${finishLeft}s` : ''}
                     </button>
                     <button
                       type="button"

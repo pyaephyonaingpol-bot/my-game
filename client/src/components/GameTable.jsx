@@ -82,7 +82,7 @@ export function GameTable({
     [],
   );
 
-  // First card is face-up by default in Shan Koe Mee.
+  // Both dealt cards start facedown; peek commits only from the squeeze stack.
   useEffect(() => {
     if (!peekEnabled || mySeatIndex == null || !myHandCards.length) return;
     setPeekedCards((prev) => {
@@ -599,7 +599,8 @@ export function GameTable({
                         <CardFace
                           key={`${slot.seatIndex}-${i}-${actualCard}`}
                           card={actualCard}
-                          className={`seat-card card-seat ${atShowdown ? 'reveal-card' : ''}`}
+                          size="seat"
+                          className={`seat-card ${atShowdown ? 'reveal-card' : ''}`}
                           style={atShowdown ? { animationDelay: `${i * 60}ms` } : undefined}
                         />
                       );
@@ -607,7 +608,8 @@ export function GameTable({
                     return (
                       <CardBack
                         key={`${slot.seatIndex}-${i}-back`}
-                        className="seat-card card-seat"
+                        size="seat"
+                        className="seat-card"
                         onClick={
                           canOpenSqueeze
                             ? (e) => {
