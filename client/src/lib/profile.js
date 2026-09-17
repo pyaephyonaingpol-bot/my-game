@@ -106,6 +106,7 @@ export async function upsertRoomSession({ userId, roomId, gameType, playerName }
       game_type: gameType || null,
       player_name: playerName || null,
       updated_at: new Date().toISOString(),
+      last_seen_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },
   );
