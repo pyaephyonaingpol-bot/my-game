@@ -234,7 +234,7 @@
 .table-seat.seat-1 {
   flex-direction: row-reverse;
   width: auto;
-  max-width: min(48vw, 260px);
+  max-width: min(56vw, 300px);
   gap: clamp(6px, 1vmin, 10px);
 }
 
@@ -248,7 +248,7 @@
 .table-seat.seat-4 {
   flex-direction: row;
   width: auto;
-  max-width: min(48vw, 260px);
+  max-width: min(56vw, 300px);
   gap: clamp(6px, 1vmin, 10px);
 }
 
@@ -407,17 +407,18 @@
 }
 
 .table-seat.showdown-seat .seat-hand.revealed {
-  min-height: clamp(40px, 5.5vmin, 56px);
-  gap: 3px;
-  padding: 3px;
+  min-height: clamp(48px, 6.4vmin, 68px);
+  gap: 5px;
+  padding: 4px 5px;
 }
 
 .table-seat.showdown-seat .seat-hand .seat-card,
 .table-seat.showdown-seat .seat-hand .card-face {
-  min-width: clamp(28px, 3.8vmin, 42px) !important;
-  width: clamp(28px, 3.8vmin, 42px);
-  height: clamp(38px, 5.2vmin, 56px) !important;
+  min-width: clamp(34px, 4.6vmin, 48px) !important;
+  width: clamp(34px, 4.6vmin, 48px);
+  height: clamp(48px, 6.4vmin, 68px) !important;
   padding: 2px 3px !important;
+  margin-left: 0;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
@@ -542,16 +543,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Cards always fan horizontally in front of the seat */
+/* Cards sit side-by-side — no overlap, each face fully visible */
 .seat-hand {
   display: flex;
   flex-direction: row;
   justify-content: center;
   align-items: flex-end;
   flex-shrink: 0;
-  gap: clamp(1px, 0.35vmin, 4px);
-  padding: clamp(3px, 0.5vmin, 6px) clamp(4px, 0.6vmin, 8px);
-  min-height: clamp(36px, 5vmin, 54px);
+  gap: 4px;
+  padding: 4px 5px;
+  min-height: clamp(44px, 6.2vmin, 64px);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.18);
 }
@@ -560,8 +561,8 @@
 .seat-hand .card-face.card-seat {
   position: relative;
   flex: 0 0 auto;
-  margin-left: -2px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  margin-left: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 .seat-hand[data-count='4'] .seat-card:first-child,
@@ -728,7 +729,7 @@
 
   .seat-hand .seat-card,
   .seat-hand .card-face {
-    margin-left: -2px;
+    margin-left: 0;
   }
 
   .table-controls {
@@ -755,7 +756,7 @@
 
   .seat-hand .seat-card,
   .seat-hand .card-face {
-    margin-left: -1px;
+    margin-left: 0;
   }
 
   .seat-avatar {
