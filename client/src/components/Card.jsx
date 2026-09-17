@@ -4,10 +4,10 @@ import { SuitIcon } from './SuitIcon';
 import { fx, unlockAudio } from '../fx';
 import './Card.css';
 
-/** Rank + suit at top-left only — never mirrored on the bottom-right. */
-function CardCorner({ rank, suit, suitSize }) {
+/** Casino index: rank + suit. Mirrored at bottom-right on real decks. */
+function CardCorner({ rank, suit, suitSize, corner }) {
   return (
-    <span className="card-corner card-corner-tl">
+    <span className={`card-corner card-corner-${corner}`}>
       <span className="card-rank">{rank}</span>
       <SuitIcon suit={suit} className="card-suit-icon" size={suitSize} />
     </span>
@@ -16,7 +16,8 @@ function CardCorner({ rank, suit, suitSize }) {
 
 function cornerSuitSize(size) {
   if (size === 'squeeze') return 16;
-  if (size === 'modal') return 14;
+  if (size === 'modal' || size === 'hero') return 14;
+  if (size === 'board' || size === 'poker') return 11;
   if (size === 'seat') return 8;
   return 11;
 }
@@ -109,44 +110,47 @@ function pipIconSize(size, { large = false, dense = false } = {}) {
     if (large) return 56;
     return dense ? 18 : 22;
   }
-  if (size === 'modal') {
+  if (size === 'modal' || size === 'hero') {
     if (large) return 40;
     return dense ? 14 : 18;
   }
+  if (size === 'board' || size === 'poker') {
+    if (large) return 26;
+    return dense ? 11 : 13;
+  }
   if (size === 'seat') {
     if (large) return 14;
-    return dense ? 5 : 7;
+    return dense ? 6 : 7;
   }
   if (large) return 24;
   return dense ? 8 : 11;
 }
 
-function CardPips({ rank, suit, size }) {
-  // Table seats are too small for a full 7–10 pip grid — one centered suit
-  // (plus the TL index) keeps each card readable without overlapping marks.
-  if (size === 'seat') {
-    const iconSize = FACE_RANKS.has(rank) ? 11 : 12;
-    return (
-      <span className="card-pips card-pips-seat" aria-hidden="true">
-        <span className="card-pip card-pip-court" style={{ left: '58%', top: '58%' }}>
-          {FACE_RANKS.has(rank) ? <span className="card-face-glyph">{rank}</span> : null}
-          <SuitIcon suit={suit} className="card-pip-icon" size={iconSize} />
-        </span>
-      </span>
-    );
-  }
+function courtIconSize(size) {
+  if (size === 'squeeze') return 28;
+  if (size === 'modal') return 22;
+  if (size === 'hero') return 20;
+  if (size === 'board' || size === 'poker') return 16;
+  if (size === 'seat') return 9;
+  return 14;
+}
 
-  // Face cards: one clean centered court letter + suit — no stacked clutter.
-  if (FACE_RANKS.has(rank)) {
-    const iconSize = pipIconSize(size, { large: true });
-    return (
-      <span className="card-pips card-pips-face" aria-hidden="true">
-        <span className="card-pip card-pip-court" style={{ left: '50%', top: '52%' }}>
-          <span className="card-face-glyph">{rank}</span>
-          <SuitIcon suit={suit} className="card-pip-icon" size={iconSize} />
-        </span>
+function CardCourt({ rank, suit, size }) {
+  const iconSize = courtIconSize(size);
+  return (
+    <span className="card-court" aria-hidden="true">
+      <span className="card-court-frame">
+        <SuitIcon suit={suit} className="card-court-suit" size={Math.max(8, iconSize - 4)} />
+        <span className="card-court-letter">{rank}</span>
+        <SuitIcon suit={suit} className="card-court-suit" size={Math.max(8, iconSize - 4)} />
       </span>
-    );
+    </span>
+  );
+}
+
+function CardPips({ rank, suit, size }) {
+  if (FACE_RANKS.has(rank)) {
+    return <CardCourt rank={rank} suit={suit} size={size} />;
   }
 
   const layout = PIP_LAYOUTS[rank] || PIP_LAYOUTS.A;
@@ -175,15 +179,16 @@ function CardPips({ rank, suit, size }) {
 }
 
 /**
- * Standard playing-card face:
+ * Casino French-suited face:
  * - Red hearts/diamonds, black clubs/spades
- * - Rank + suit only in the top-left (no bottom-right indices)
- * - Classic spaced pip layout for A–10; clean court glyph for J/Q/K
+ * - Rank + suit at top-left and mirrored bottom-right
+ * - Classic pip layout for A–10; framed court for J/Q/K
  */
 export function CardFace({ card, className = '', style, size = 'default', cornerOnly = false }) {
   if (!card || card === 'back') return null;
   const { rank, suit } = parseCard(card);
   const color = suitClass(card);
+  const indexSize = cornerSuitSize(size);
 
   return (
     <span
@@ -192,6 +197,8 @@ export function CardFace({ card, className = '', style, size = 'default', corner
         color,
         size !== 'default' ? `card-${size}` : '',
         cornerOnly ? 'card-corner-only' : '',
+        FACE_RANKS.has(rank) ? 'is-court' : '',
+        rank === 'A' ? 'is-ace' : '',
         className,
       ]
         .filter(Boolean)
@@ -202,7 +209,8 @@ export function CardFace({ card, className = '', style, size = 'default', corner
       aria-label={`${rank} of ${suit}`}
     >
       <span className="card-face-inner" aria-hidden="true" />
-      <CardCorner rank={rank} suit={suit} suitSize={cornerSuitSize(size)} />
+      <CardCorner rank={rank} suit={suit} suitSize={indexSize} corner="tl" />
+      <CardCorner rank={rank} suit={suit} suitSize={indexSize} corner="br" />
       {!cornerOnly && <CardPips rank={rank} suit={suit} size={size} />}
     </span>
   );

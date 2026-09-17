@@ -41,7 +41,7 @@
   flex-shrink: 0;
 }
 
-/* Top-left index only — bottom-right indices are intentionally omitted */
+/* Casino indices — top-left and mirrored bottom-right */
 .card-corner {
   position: absolute;
   display: flex;
@@ -57,6 +57,12 @@
   left: 5px;
 }
 
+.card-corner-br {
+  right: 5px;
+  bottom: 5px;
+  transform: rotate(180deg);
+}
+
 .card-face.card-corner-only .card-pips {
   display: none;
 }
@@ -69,20 +75,60 @@
   font-variant-numeric: lining-nums;
 }
 
+.card-face[data-rank='10'] .card-rank {
+  font-size: 0.78em;
+  letter-spacing: -0.08em;
+}
+
 .card-suit-icon {
   display: block;
   margin-top: 1px;
 }
 
-/* Center pip field — classic suit counts; clear of TL index; no bottom-right index */
+/* Center pip field — keep clear of both indices */
 .card-pips {
   position: absolute;
   left: 18%;
-  right: 12%;
-  top: 20%;
-  bottom: 10%;
+  right: 18%;
+  top: 18%;
+  bottom: 18%;
   pointer-events: none;
   z-index: 1;
+}
+
+.card-court {
+  position: absolute;
+  inset: 18% 16%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.card-court-frame {
+  width: 100%;
+  height: 100%;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 6% 4%;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(15, 23, 42, 0.04));
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.card-court-letter {
+  font-size: 1.15em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.card-court-suit {
+  opacity: 0.95;
 }
 
 .card-pip {
@@ -141,6 +187,42 @@
   left: 3px;
 }
 
+.card-face.card-seat .card-corner-br {
+  right: 3px;
+  bottom: 3px;
+}
+
+.card-face.card-board,
+.card-face.card-poker {
+  width: clamp(46px, 6.4vmin, 66px);
+  height: clamp(64px, 9vmin, 92px);
+  font-size: clamp(13px, 2.2vmin, 17px);
+  border-radius: 7px;
+}
+
+.card-face.card-hero {
+  width: clamp(72px, 11vmin, 104px);
+  height: clamp(101px, 15.4vmin, 146px);
+  font-size: clamp(16px, 2.8vmin, 22px);
+  border-radius: 10px;
+  border-width: 1.5px;
+}
+
+.card-face.card-hero .card-face-inner {
+  inset: 5px;
+  border-radius: 6px;
+}
+
+.card-face.card-hero .card-corner-tl {
+  top: 7px;
+  left: 7px;
+}
+
+.card-face.card-hero .card-corner-br {
+  right: 7px;
+  bottom: 7px;
+}
+
 .card-face.card-modal {
   width: min(38vw, 168px);
   height: min(53.2vw, 235px);
@@ -172,11 +254,17 @@
   left: 8px;
 }
 
-.card-face.card-squeeze .card-pips {
-  left: 16%;
-  right: 12%;
+.card-face.card-squeeze .card-corner-br {
+  right: 8px;
+  bottom: 8px;
+}
+
+.card-face.card-squeeze .card-pips,
+.card-face.card-squeeze .card-court {
+  left: 18%;
+  right: 18%;
   top: 18%;
-  bottom: 12%;
+  bottom: 18%;
 }
 
 .card-face.card-squeeze .card-pip-large .card-pip-icon {
@@ -185,24 +273,30 @@
 }
 
 .card-face.card-seat .card-pips {
-  left: 30%;
-  right: 6%;
-  top: 24%;
-  bottom: 8%;
+  left: 22%;
+  right: 22%;
+  top: 22%;
+  bottom: 22%;
 }
 
-.card-face.card-seat .card-pips-seat .card-pip-court {
-  gap: 1px;
+.card-face.card-seat .card-court {
+  inset: 22% 18%;
 }
 
-.card-face.card-seat .card-face-glyph {
-  font-size: 0.95em;
+.card-face.card-seat .card-court-frame {
+  border-radius: 3px;
+  padding: 2% 1%;
 }
 
-/* Classic Shan Koe Mee card back */
+.card-face.card-seat .card-court-letter {
+  font-size: 0.85em;
+}
+
+/* Casino poker back — burgundy lattice, white pip emblem */
 .card-back {
-  background: linear-gradient(155deg, #7f0f16 0%, #b91c1c 38%, #991b1b 72%, #7f1d1d 100%);
-  border-color: #d4a017;
+  background:
+    radial-gradient(circle at 50% 50%, #9f1239 0%, #7f1d1d 42%, #4c0519 100%);
+  border-color: #111827;
   color: transparent;
 }
 
