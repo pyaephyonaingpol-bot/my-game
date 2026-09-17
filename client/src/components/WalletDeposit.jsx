@@ -13,11 +13,7 @@ export function WalletDeposit() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!isSignedIn || !session?.access_token) {
-      setWallet(null);
-      setError('');
-      return undefined;
-    }
+    if (!isSignedIn || !session?.access_token) return undefined;
 
     let alive = true;
     fetchMyWallet(session.access_token).then((result) => {
