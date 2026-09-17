@@ -27,6 +27,8 @@ assert.equal(LEGAL_PAGES.support.topics.length >= 5, true);
 assert.equal(PATHS.terms, '/terms');
 assert.equal(FOOTER_LINKS.length >= 6, true);
 assert.equal(AGE_COPY.badge, '18+');
-assert.match(AGE_COPY.adultMy, /၁၈/);
+assert.match(AGE_COPY.adult, /18/);
+assert.match(AGE_COPY.afterSignup, /after you create an account/i);
+assert.doesNotMatch(AGE_COPY.body, /[\u1000-\u109F]/);
 
 console.log('nav.smoke.test.js: ok');

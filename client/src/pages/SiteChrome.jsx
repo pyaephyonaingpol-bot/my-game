@@ -37,13 +37,12 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <p className="site-footer-age">
-        <span>18+</span> Adult club. Confirm your age on the login page. Play responsibly.
-        <br />
-        အသက် ၁၈ နှစ်နှင့်အထက်သာ။ လော့ဂ်အင်တွင် အသက်အတည်ပြုပါ။ တာဝန်ရှိစွာ ကစားပါ။
+        <span>18+</span> Adult club. After you sign in, confirm you are 18 or older. Play
+        responsibly.
       </p>
       <nav className="site-footer-links" aria-label="Policies">
         {FOOTER_LINKS.map((link) => (
-          <SiteLink key={link.path} to={link.path} title={link.labelMy}>
+          <SiteLink key={link.path} to={link.path}>
             {link.label}
           </SiteLink>
         ))}

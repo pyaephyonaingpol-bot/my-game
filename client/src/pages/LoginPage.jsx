@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import {
-  canEnableSignIn,
   confirmAdult,
   confirmMinor,
   enableGuestPlay,
   readAgeGate,
-  saveAgreements,
 } from '../auth/ageGate';
 import { PATHS, navigate } from '../lib/nav';
 import { SiteLink } from '../lib/SiteLink.jsx';
@@ -24,51 +22,93 @@ function GoogleButton({ busy, disabled, onClick, label }) {
   );
 }
 
-export function LoginPage({ loading = false }) {
-  const { configured, busy, authError, signInWithGoogle, isSignedIn } = useAuth();
+function AgeConfirmCard({ displayName, isGuest, onConfirmed, onMinor }) {
   const initial = useMemo(() => readAgeGate(), []);
   const [ageStatus, setAgeStatus] = useState(initial.status);
-  const [acceptedTerms, setAcceptedTerms] = useState(Boolean(initial.acceptedTerms));
-  const [acceptedPrivacy, setAcceptedPrivacy] = useState(Boolean(initial.acceptedPrivacy));
-  const [acceptedConduct, setAcceptedConduct] = useState(Boolean(initial.acceptedConduct));
-  const [guestError, setGuestError] = useState('');
+  const [isAdult, setIsAdult] = useState(initial.status === 'adult');
 
-  const ready = canEnableSignIn({
-    ageStatus,
-    acceptedTerms,
-    acceptedPrivacy,
-    acceptedConduct,
-  });
-
-  const persistAgreements = (patch) => {
-    const saved = saveAgreements(patch);
-    setAcceptedTerms(Boolean(saved.acceptedTerms));
-    setAcceptedPrivacy(Boolean(saved.acceptedPrivacy));
-    setAcceptedConduct(Boolean(saved.acceptedConduct));
+  const enterTables = () => {
+    if (!isAdult) return;
+    confirmAdult();
+    setAgeStatus('adult');
+    onConfirmed?.();
+    navigate(PATHS.lobby);
   };
 
-  useEffect(() => {
-    if (ready && isSignedIn) navigate(PATHS.lobby);
-  }, [ready, isSignedIn]);
-
-  const onAdult = () => {
-    const saved = confirmAdult();
-    setAgeStatus(saved.status);
-    setGuestError('');
-  };
-
-  const onMinor = () => {
+  const markMinor = () => {
     confirmMinor();
     setAgeStatus('minor');
+    setIsAdult(false);
+    onMinor?.();
   };
 
-  const enterGuest = () => {
-    if (!ready) {
-      setGuestError('Confirm 18+ and accept the policies first.');
-      return;
+  if (ageStatus === 'minor') {
+    return (
+      <div className="login-blocked" role="alert">
+        <strong>{AGE_COPY.blockedTitle}</strong>
+        <p>{AGE_COPY.blocked}</p>
+        <div className="login-blocked-links">
+          <SiteLink to={PATHS.about}>About</SiteLink>
+          <SiteLink to={PATHS.faq}>FAQ</SiteLink>
+          <SiteLink to={PATHS.support}>Support</SiteLink>
+        </div>
+        <button
+          type="button"
+          className="login-guest"
+          onClick={() => {
+            setAgeStatus('unknown');
+            setIsAdult(false);
+          }}
+        >
+          I am actually 18 or older
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {displayName ? (
+        <p className="login-signed-as">
+          Signed in as <strong>{displayName}</strong>
+        </p>
+      ) : isGuest ? (
+        <p className="login-signed-as">Continuing as a guest</p>
+      ) : null}
+
+      <label className="login-check">
+        <input type="checkbox" checked={isAdult} onChange={(e) => setIsAdult(e.target.checked)} />
+        <span>{AGE_COPY.adult}</span>
+      </label>
+
+      <p className="login-muted">
+        By entering the tables you agree to the <SiteLink to={PATHS.terms}>Terms</SiteLink> and{' '}
+        <SiteLink to={PATHS.privacy}>Privacy Policy</SiteLink>.
+      </p>
+
+      <button type="button" className="login-google" onClick={enterTables} disabled={!isAdult}>
+        Enter tables
+      </button>
+
+      <button type="button" className="login-underage" onClick={markMinor}>
+        {AGE_COPY.minor}
+      </button>
+    </>
+  );
+}
+
+export function LoginPage({ loading = false, registered = false, onGateChange }) {
+  const { configured, busy, authError, signInWithGoogle, isSignedIn, displayName } = useAuth();
+
+  useEffect(() => {
+    if (registered && isSignedIn && readAgeGate().status === 'adult') {
+      navigate(PATHS.lobby);
     }
+  }, [registered, isSignedIn]);
+
+  const enterGuest = () => {
     enableGuestPlay();
-    navigate(PATHS.lobby);
+    onGateChange?.();
   };
 
   if (loading) {
@@ -79,128 +119,53 @@ export function LoginPage({ loading = false }) {
     );
   }
 
+  if (registered) {
+    return (
+      <section className="login-hero" aria-label="Confirm age">
+        <p className="login-kicker">{BRAND}</p>
+        <h1>{AGE_COPY.headline}</h1>
+        <p className="login-lead">{AGE_COPY.afterSignup}</p>
+        <div className="login-card">
+          <AgeConfirmCard
+            displayName={displayName}
+            isGuest={!isSignedIn}
+            onConfirmed={onGateChange}
+            onMinor={onGateChange}
+          />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="login-hero" aria-label="Sign in">
       <p className="login-kicker">{BRAND}</p>
       <h1>Sign in to sit at a table</h1>
-      <p className="login-lead">
-        {AGE_COPY.body}
-        <br />
-        <span lang="my">{AGE_COPY.bodyMy}</span>
-      </p>
+      <p className="login-lead">{AGE_COPY.body}</p>
 
       <div className="login-card">
-        <div className="login-age-head">
-          <span className="login-age-badge">{AGE_COPY.badge}</span>
-          <div>
-            <h2>
-              {AGE_COPY.headline} <span lang="my">/ {AGE_COPY.headlineMy}</span>
-            </h2>
-            <p>Authorization is required before Google sign-in or guest play.</p>
-          </div>
-        </div>
-
-        {ageStatus === 'minor' ? (
-          <div className="login-blocked" role="alert">
-            <strong>
-              {AGE_COPY.blockedTitle} <span lang="my">/ {AGE_COPY.blockedTitleMy}</span>
-            </strong>
-            <p>
-              {AGE_COPY.blocked}
-              <br />
-              <span lang="my">{AGE_COPY.blockedMy}</span>
-            </p>
-            <div className="login-blocked-links">
-              <SiteLink to={PATHS.about}>About</SiteLink>
-              <SiteLink to={PATHS.faq}>FAQ</SiteLink>
-              <SiteLink to={PATHS.support}>Support</SiteLink>
-            </div>
-            <button type="button" className="login-guest" onClick={onAdult}>
-              I am actually 18 or older
-            </button>
-          </div>
-        ) : (
+        {configured ? (
           <>
-            <div className="login-age-actions" role="group" aria-label="Age authorization">
-              <button
-                type="button"
-                className={`login-age-btn ${ageStatus === 'adult' ? 'is-on' : ''}`}
-                onClick={onAdult}
-              >
-                {AGE_COPY.adult}
-                <small lang="my">{AGE_COPY.adultMy}</small>
-              </button>
-              <button type="button" className="login-age-btn login-age-btn--warn" onClick={onMinor}>
-                {AGE_COPY.minor}
-                <small lang="my">{AGE_COPY.minorMy}</small>
-              </button>
-            </div>
-
-            <label className="login-check">
-              <input
-                type="checkbox"
-                checked={acceptedTerms}
-                disabled={ageStatus !== 'adult'}
-                onChange={(e) => persistAgreements({ acceptedTerms: e.target.checked })}
-              />
-              <span>
-                {AGE_COPY.terms}{' '}
-                <SiteLink to={PATHS.terms}>Terms</SiteLink>
-                <br />
-                <small lang="my">{AGE_COPY.termsMy}</small>
-              </span>
-            </label>
-            <label className="login-check">
-              <input
-                type="checkbox"
-                checked={acceptedPrivacy}
-                disabled={ageStatus !== 'adult'}
-                onChange={(e) => persistAgreements({ acceptedPrivacy: e.target.checked })}
-              />
-              <span>
-                {AGE_COPY.privacy}{' '}
-                <SiteLink to={PATHS.privacy}>Privacy</SiteLink>
-                <br />
-                <small lang="my">{AGE_COPY.privacyMy}</small>
-              </span>
-            </label>
-            <label className="login-check">
-              <input
-                type="checkbox"
-                checked={acceptedConduct}
-                disabled={ageStatus !== 'adult'}
-                onChange={(e) => persistAgreements({ acceptedConduct: e.target.checked })}
-              />
-              <span>
-                {AGE_COPY.conduct}{' '}
-                <SiteLink to={PATHS.responsible}>Responsible play</SiteLink>
-                <br />
-                <small lang="my">{AGE_COPY.conductMy}</small>
-              </span>
-            </label>
-
             <GoogleButton
               busy={busy}
-              disabled={!ready || !configured}
+              disabled={!configured}
               onClick={() => signInWithGoogle()}
-              label="Sign Up / Sign In with Google"
+              label="Continue with Google"
             />
-
-            {!configured && (
-              <>
-                <p className="login-muted">
-                  Google is not configured on this server. After 18+ authorization you can continue
-                  as a guest for demo play.
-                </p>
-                <button type="button" className="login-guest" onClick={enterGuest} disabled={!ready}>
-                  Continue as guest
-                </button>
-              </>
-            )}
-            {guestError && <p className="login-error">{guestError}</p>}
-            {authError && <p className="login-error">{authError}</p>}
+            <p className="login-muted">You will confirm you are 18 or older after you sign in.</p>
+          </>
+        ) : (
+          <>
+            <p className="login-muted">
+              Google is not configured on this server. Continue as a guest for demo play, then
+              confirm you are 18 or older.
+            </p>
+            <button type="button" className="login-guest" onClick={enterGuest}>
+              Continue as guest
+            </button>
           </>
         )}
+        {authError && <p className="login-error">{authError}</p>}
       </div>
     </section>
   );

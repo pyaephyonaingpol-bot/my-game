@@ -10,6 +10,7 @@ import {
   confirmMinor,
   enableGuestPlay,
   isGuestPlay,
+  isRegistered,
   readAgeGate,
   saveAgreements,
 } from './ageGate.js';
@@ -28,36 +29,47 @@ const store = {
 };
 
 assert.equal(readAgeGate(store).status, 'unknown');
+assert.equal(canEnableSignIn(), true);
+
 assert.equal(
-  canEnableSignIn({
-    ageStatus: 'unknown',
-    acceptedTerms: true,
-    acceptedPrivacy: true,
-    acceptedConduct: true,
+  isRegistered({
+    isSignedIn: false,
+    authConfigured: true,
+    guestPlay: true,
   }),
   false,
 );
-
-assert.equal(confirmAdult(store).status, 'adult');
-assert.equal(readAgeGate(store).status, 'adult');
 assert.equal(
-  canEnableSignIn({
-    ageStatus: 'adult',
-    acceptedTerms: true,
-    acceptedPrivacy: true,
-    acceptedConduct: true,
+  isRegistered({
+    isSignedIn: true,
+    authConfigured: true,
+    guestPlay: false,
   }),
   true,
 );
 assert.equal(
-  canEnableSignIn({
-    ageStatus: 'adult',
-    acceptedTerms: true,
-    acceptedPrivacy: false,
-    acceptedConduct: true,
+  isRegistered({
+    isSignedIn: false,
+    authConfigured: false,
+    guestPlay: true,
+  }),
+  true,
+);
+
+assert.equal(
+  canAccessTables({
+    ageStatus: 'unknown',
+    isSignedIn: true,
+    authConfigured: true,
+    guestPlay: false,
   }),
   false,
+  'signed-in players still need 18+ before tables',
 );
+
+assert.equal(confirmAdult(store).status, 'adult');
+assert.equal(readAgeGate(store).status, 'adult');
+assert.equal(readAgeGate(store).acceptedTerms, true);
 
 assert.equal(confirmMinor(store).status, 'minor');
 assert.equal(
@@ -108,6 +120,16 @@ assert.equal(
     guestPlay: true,
   }),
   true,
+);
+assert.equal(
+  canAccessTables({
+    ageStatus: 'unknown',
+    isSignedIn: false,
+    authConfigured: false,
+    guestPlay: true,
+  }),
+  false,
+  'guest still confirms 18+ after continue',
 );
 
 saveAgreements({ acceptedTerms: true, acceptedPrivacy: true, acceptedConduct: true }, store);
